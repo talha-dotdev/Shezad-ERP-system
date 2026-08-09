@@ -1,7 +1,7 @@
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from django.db.models import Q, Count, Sum, Avg, Min, Max, Prefetch, F
+from django.db.models import Q, Count, Sum, Avg, Min, Max, Prefetch
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 

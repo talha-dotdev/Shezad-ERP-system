@@ -26,10 +26,6 @@ class IsSameOrganization(BasePermission):
         return user_org_id is not None and user_org_id == obj_org_id
 
 
-# Alias for backward compatibility with existing imports
-OrgScopedPermission = IsSameOrganization
-
-
 class HasPermissionCode(BasePermission):
     """
     Generic DRF permission class that checks the acting user's Role/

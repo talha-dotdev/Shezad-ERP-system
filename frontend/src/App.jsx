@@ -16,7 +16,7 @@ import CustomerProfilePage from "./features/customers/CustomerProfilePage.jsx";
 import TwoFactorSettingsPage from "./features/security/TwoFactorSettingsPage.jsx";
 import SessionsPage from "./features/security/SessionsPage.jsx";
 import LoginHistoryPage from "./features/security/LoginHistoryPage.jsx";
-
+import SuppliersListPage from "./features/suppliers/SuppliersListPage";
 /**
  * Phase 5 — wraps the Customers routes' content with a re-authentication
  * check. A small local component (rather than inlining) so it can call
@@ -167,6 +167,9 @@ export default function App() {
               }
             />
             <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/suppliers" element={<ProtectedRoute><SuppliersListPage /></ProtectedRoute>} />
+<Route path="/suppliers/new" element={<ProtectedRoute requirePermission="supplier.create"><SuppliersListPage /></ProtectedRoute>} /> 
+{/* Note: You will need to create the Form component later, but this route prevents a crash */}
           </Routes>
         </BrowserRouter>
       </AuthProvider>

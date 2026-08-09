@@ -94,31 +94,12 @@ ASGI_APPLICATION = "config.asgi.application"
 # ---------------------------------------------------------------------------
 # Database
 # ---------------------------------------------------------------------------
-# PostgreSQL configuration for production (recommended)
-# For development with SQLite, comment out this block and uncomment the SQLite block below
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("DB_NAME", default="shezad_erp"),
-        "USER": config("DB_USER", default="erp_user"),
-        "PASSWORD": config("DB_PASSWORD", default=""),
-        "HOST": config("DB_HOST", default="localhost"),
-        "PORT": config("DB_PORT", default="5432"),
-        "CONN_MAX_AGE": 600,
-        "OPTIONS": {
-            "connect_timeout": 10,
-        },
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
     }
 }
-
-# SQLite configuration for development/testing only
-# Uncomment this block and comment out the PostgreSQL block above for local development
-# DATABASES = {
-#     "default": {
-#         "ENGINE": "django.db.backends.sqlite3",
-#         "NAME": BASE_DIR / "db.sqlite3",
-#     }
-# }
 
 # ---------------------------------------------------------------------------
 # Custom user model (defined in apps.accounts — see Database Architecture doc)
@@ -228,20 +209,19 @@ PASSWORD_RESET_TOKEN_LIFETIME_MINUTES = config(
 # ---------------------------------------------------------------------------
 # Email
 # ---------------------------------------------------------------------------
-# SMTP configuration for production (sends real emails)
-# For development/testing, use console backend by setting EMAIL_BACKEND in .env
+# Defaults to printing emails to the console so local/dev environments work
+# with zero setup. Point EMAIL_BACKEND at
+# "django.core.mail.backends.smtp.EmailBackend" (plus EMAIL_HOST/PORT/etc.
+# in .env) once real SMTP credentials are available.
 EMAIL_BACKEND = config(
-    "EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend"
+    "EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend"
 )
-EMAIL_HOST = config("EMAIL_HOST", default="smtp.gmail.com")
+EMAIL_HOST = config("EMAIL_HOST", default="")
 EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
 EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="no-reply@shezad-erp.local")
-
-# For development/testing: uncomment this line in .env to print emails to console instead of sending
-# EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 
 # ---------------------------------------------------------------------------
 # Phase 4 — Two-Factor Authentication
@@ -275,18 +255,3 @@ STEP_UP_PROTECTED_SCOPES = config(
 # Business defaults (referenced by apps.core and future apps.settings)
 # ---------------------------------------------------------------------------
 DEFAULT_CURRENCY = config("DEFAULT_CURRENCY", default="PKR")
-# ---------------------------------------------------------------------------
-# Security Settings for Production
-# ---------------------------------------------------------------------------
-# HTTPS enforcement - set to True in production with valid SSL certificate
-SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=False, cast=bool)
-SESSION_COOKIE_SECURE = config("SESSION_COOKIE_SECURE", default=False, cast=bool)
-CSRF_COOKIE_SECURE = config("CSRF_COOKIE_SECURE", default=False, cast=bool)
-
-# In production with HTTPS, enable these in .env:
-# SECURE_SSL_REDIRECT=True
-# SESSION_COOKIE_SECURE=True
-# CSRF_COOKIE_SECURE=True
-# SECURE_HSTS_SECONDS=31536000  # 1 year
-# SECURE_HSTS_INCLUDE_SUBDOMAINS=True
-# SECURE_HSTS_PRELOAD=True
