@@ -1,7 +1,7 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.models import UUIDModel, TimeStampedModel, OrganizationScopedModel
+from apps.core.models import UUIDModel, TimeStampedModel, OrganizationScopedModel, SoftDeleteModel
 
 
 class MaterialCategory(UUIDModel, TimeStampedModel, OrganizationScopedModel):
