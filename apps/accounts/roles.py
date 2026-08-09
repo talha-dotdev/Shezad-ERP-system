@@ -68,6 +68,13 @@ DEFAULT_ROLE_PERMISSIONS = {
         "customer.create",
         "customer.update",
         "customer.delete",
+        "supplier.view",
+        "supplier.create",
+        "supplier.update",
+        "supplier.delete",
+        "supplier.block",
+        "supplier.modify_financials",
+        "supplier.verify_document",
     ],
     MANAGER: [
         # Day-to-day operational control, but not user/role administration
@@ -79,16 +86,25 @@ DEFAULT_ROLE_PERMISSIONS = {
         "customer.create",
         "customer.update",
         "customer.delete",
+        "supplier.view",
+        "supplier.create",
+        "supplier.update",
+        "supplier.delete",
+        "supplier.block",
+        "supplier.modify_financials",
+        "supplier.verify_document",
     ],
     CASHIER: [
         "session.manage_own",
         "customer.view",
         "customer.create",
+        "supplier.view",
     ],
     SALESMAN: [
         "session.manage_own",
         "customer.view",
         "customer.create",
+        "supplier.view",
     ],
     ACCOUNTANT: [
         # Financial visibility (ledger/reports codes will slot in here as
@@ -97,6 +113,7 @@ DEFAULT_ROLE_PERMISSIONS = {
         "session.manage_own",
         "security.audit_log.view",
         "customer.view",
+        "supplier.view",
     ],
     AUDITOR: [
         # Read-only across the board, plus explicit audit-log access —
@@ -104,6 +121,7 @@ DEFAULT_ROLE_PERMISSIONS = {
         "session.manage_own",
         "security.audit_log.view",
         "customer.view",
+        "supplier.view",
     ],
 }
 
