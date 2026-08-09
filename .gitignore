@@ -1,38 +1,41 @@
-```
-# Django-specific ignores
-*.pyc
+```gitignore
+# Python
 __pycache__/
+*.pyc
 *.pyo
 *.pyd
-*.db
-*.sqlite3
-*.sqlite3-journal
-*.bak
-
-# Migrations
-apps/*/migrations/*.py
-!apps/*/migrations/__init__.py
-
-# Environment
-.env
-.env.local
-.env.*
+*.py~
+*.py.class
+*.py.backup
+*.swp
+*.swo
 
 # Dependencies
 venv/
 .venv/
-env/
-.ENV/
+.env
+.env.local
+.env.*
+
+# Build/dist
+build/
+dist/
+*.egg-info/
 
 # Logs
 *.log
 
-# OS generated files
+# Coverage
+.coverage
+coverage/
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.tmp
+
+# OS
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
 ```
