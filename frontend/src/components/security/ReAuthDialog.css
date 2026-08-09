@@ -1,0 +1,190 @@
+.reauth-dialog__overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 18, 38, 0.5);
+  backdrop-filter: blur(1px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 70;
+  animation: reauth-fade-in 0.15s var(--ease);
+}
+
+@keyframes reauth-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.reauth-dialog {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 24px 24px 20px;
+  animation: reauth-dialog-in 0.16s var(--ease);
+}
+
+@keyframes reauth-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.reauth-dialog__icon {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+.reauth-dialog__title {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.reauth-dialog__message {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.reauth-dialog__label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.reauth-dialog__input {
+  width: 100%;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 11px 13px;
+  font-size: 14px;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  box-sizing: border-box;
+  margin-bottom: 14px;
+}
+
+.reauth-dialog__input--mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.reauth-dialog__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.reauth-dialog__password-wrap {
+  position: relative;
+}
+
+.reauth-dialog__password-wrap .reauth-dialog__input {
+  padding-right: 60px;
+}
+
+.reauth-dialog__toggle-visibility {
+  position: absolute;
+  right: 10px;
+  top: 11px;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reauth-dialog__divider {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  margin: 2px 0 12px;
+}
+
+.reauth-dialog__resend {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  margin: -6px 0 14px;
+}
+
+.reauth-dialog__resend:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reauth-dialog__error {
+  background: var(--error-soft);
+  color: var(--error);
+  border-radius: var(--radius-sm);
+  padding: 10px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0 0 16px;
+}
+
+.reauth-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.reauth-dialog__button {
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+}
+
+.reauth-dialog__button--ghost {
+  background: var(--surface-alt);
+  border-color: var(--surface-border);
+  color: var(--text-primary);
+}
+
+.reauth-dialog__button--ghost:hover {
+  background: var(--surface-border);
+}
+
+.reauth-dialog__button--primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.reauth-dialog__button--primary:hover {
+  background: var(--primary-dark);
+}
+
+.reauth-dialog__button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}

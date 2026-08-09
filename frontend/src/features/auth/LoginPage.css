@@ -1,0 +1,353 @@
+.login-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(14, 165, 196, 0.10), transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(23, 53, 107, 0.08), transparent 45%),
+    var(--bg);
+}
+
+.login-card {
+  display: flex;
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+}
+
+/* Signature element: a narrow gauge strip with tick marks, evoking the
+   weighbridge scale that is central to how this business operates — a
+   quiet, industry-specific detail rather than decoration for its own sake. */
+.login-card__gauge {
+  width: 14px;
+  flex-shrink: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--accent) 0px,
+    var(--accent) 2px,
+    transparent 2px,
+    transparent 12px
+  );
+  background-color: var(--primary);
+}
+
+.login-card__body {
+  flex: 1;
+  padding: 40px 36px;
+}
+
+.login-card__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 34px;
+}
+
+.login-card__brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.login-card__brand-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.login-card__brand-tagline {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.login-form__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  margin: 0 0 24px;
+  color: var(--text-primary);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.login-form__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.login-form__input {
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 14px;
+  color: var(--text-primary);
+  margin-bottom: 18px;
+  font-family: var(--font-body);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.login-form__input--mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.login-form__input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.login-form__input:disabled {
+  opacity: 0.6;
+}
+
+.login-form__error {
+  background: var(--error-soft);
+  color: var(--error);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  margin: -6px 0 18px;
+}
+
+.login-form__submit {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.15s var(--ease), box-shadow 0.15s var(--ease), transform 0.1s var(--ease);
+}
+
+.login-form__submit:hover:not(:disabled) {
+  background: var(--primary-dark);
+  box-shadow: var(--shadow-md);
+}
+
+.login-form__submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.login-form__submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.login-form__submit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.login-card__success-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text-primary);
+  margin: 0 0 8px;
+}
+
+.login-card__success-detail {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ================= Phase 2: Login improvements ================= */
+
+.login-form__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.login-form__label-row .login-form__label {
+  margin-bottom: 0;
+}
+
+.login-form__link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.login-form__link:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.login-form__input--invalid {
+  border-color: var(--error);
+}
+
+.login-form__input--invalid:focus {
+  box-shadow: 0 0 0 3px var(--error-soft);
+}
+
+.login-form__field-error {
+  margin: -14px 0 14px;
+  font-size: 12.5px;
+  color: var(--error);
+  font-weight: 500;
+}
+
+.login-form__password-wrap {
+  position: relative;
+}
+
+.login-form__input--password {
+  padding-right: 64px;
+}
+
+.login-form__toggle-visibility {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(calc(-50% - 9px));
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.login-form__toggle-visibility:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.login-form__toggle-visibility:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.login-form__caps-warning {
+  margin: -14px 0 14px;
+  font-size: 12.5px;
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.login-form__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 2px 0 18px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.login-form__remember input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.login-form__submit-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.login-form__spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  animation: login-spin 0.7s linear infinite;
+}
+
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login-form__success-message {
+  background: var(--success-soft);
+  color: var(--success);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  margin: -6px 0 18px;
+}
+
+@media (max-width: 480px) {
+  .login-screen {
+    padding: 12px;
+  }
+
+  .login-card {
+    max-width: 100%;
+  }
+
+  .login-card__body {
+    padding: 28px 20px;
+  }
+
+  .login-form__title {
+    font-size: 19px;
+  }
+}
+
+/* ================= Phase 4: Two-Factor verification page ================= */
+
+.login-form__subtitle {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin: -14px 0 20px;
+}
+
+.login-form__link--button {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  margin-bottom: 14px;
+}
+
+.login-form__link--button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

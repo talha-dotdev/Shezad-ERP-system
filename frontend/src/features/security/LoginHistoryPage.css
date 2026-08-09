@@ -1,0 +1,128 @@
+.login-history__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.login-history__header .tfa-card__title {
+  margin: 0;
+}
+
+.login-history__filters {
+  display: flex;
+  gap: 6px;
+}
+
+.login-history__filter {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.login-history__filter:hover {
+  color: var(--text-primary);
+}
+
+.login-history__filter--active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.login-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.login-history__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-alt);
+}
+
+.login-history__status {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: 999px;
+  padding: 3px 9px;
+  margin-top: 1px;
+}
+
+.login-history__status--success {
+  background: var(--success-soft, #dcfce7);
+  color: var(--success, #16a34a);
+}
+
+.login-history__status--failed {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.login-history__item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.login-history__device {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.login-history__badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.login-history__meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.login-history__reason {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--error);
+}
+
+.login-history__pagination {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+@media (max-width: 480px) {
+  .login-history__item {
+    flex-direction: column;
+  }
+}

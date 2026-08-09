@@ -1,0 +1,67 @@
+.dashboard-page {
+  max-width: 1440px;
+}
+
+/* Shared section heading style, used by every dashboard section component
+   (QuickActions, ChartsSection, InventorySummary, etc.) so headings stay
+   visually consistent without each component redefining its own h2 style. */
+.dashboard-section__title {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-primary);
+  letter-spacing: -0.005em;
+}
+
+.dashboard-page__bottom-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 860px) {
+  .dashboard-page__bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Shared empty-state pattern, used by RecentTransactionsTable,
+   RecentActivityPanel, and AlertsPanel whenever their data set is empty —
+   this is a real new business with no history yet, so "no data" is shown
+   honestly rather than left blank or filled with invented numbers. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 40px 16px;
+  color: var(--text-secondary);
+}
+
+.empty-state svg {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.empty-state__detail {
+  margin: 0;
+  font-size: 12.5px;
+  max-width: 280px;
+  line-height: 1.5;
+}

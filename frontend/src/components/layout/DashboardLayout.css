@@ -1,0 +1,106 @@
+.dashboard-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.dashboard-shell__backdrop {
+  position: fixed;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: rgba(10, 18, 38, 0.5);
+  backdrop-filter: blur(1px);
+  z-index: 35;
+  cursor: pointer;
+  animation: fade-in 0.15s var(--ease);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dashboard-shell__backdrop {
+    display: none;
+  }
+}
+
+.dashboard-shell__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-shell__content {
+  flex: 1;
+  padding: 28px 32px 40px;
+}
+
+@media (max-width: 720px) {
+  .dashboard-shell__content {
+    padding: 18px 16px 32px;
+  }
+}
+
+/* Mobile topbar: houses the hamburger toggle. Hidden on desktop, where the
+   sidebar is always visible and no toggle is needed. */
+.dashboard-topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--surface-border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 20;
+  box-shadow: var(--shadow-xs);
+}
+
+@media (min-width: 1024px) {
+  .dashboard-topbar {
+    display: none;
+  }
+}
+
+.dashboard-topbar__toggle {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.dashboard-topbar__toggle:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dashboard-topbar__toggle span {
+  display: block;
+  height: 2px;
+  margin: 0 8px;
+  background: var(--primary);
+  border-radius: 2px;
+}
+
+.dashboard-topbar__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--primary);
+}

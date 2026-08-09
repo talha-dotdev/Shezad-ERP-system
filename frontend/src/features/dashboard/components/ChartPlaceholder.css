@@ -1,0 +1,72 @@
+.chart-placeholder {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 18px 20px 14px;
+  min-width: 0;
+  box-shadow: var(--shadow-xs);
+  transition: box-shadow 0.16s var(--ease), background-color 0.25s var(--ease);
+}
+
+.chart-placeholder:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.chart-placeholder__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.chart-placeholder__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+}
+
+.chart-placeholder__latest {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.chart-placeholder__svg {
+  width: 100%;
+  height: 120px;
+  display: block;
+}
+
+.chart-placeholder__labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.chart-placeholder__empty {
+  height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+}
+
+.chart-placeholder__empty svg {
+  width: 26px;
+  height: 26px;
+  opacity: 0.6;
+}
+
+.chart-placeholder__empty p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+}

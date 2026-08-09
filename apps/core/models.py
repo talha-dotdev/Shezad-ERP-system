@@ -1,0 +1,228 @@
+import uuid
+
+from django.conf import settings
+from django.db import models
+
+
+# ---------------------------------------------------------------------------
+# Abstract base models
+#
+# These implement the architectural principles from the Database Architecture
+# document (Section 0 and Section 1 — naming conventions, UUID primary keys,
+# soft delete instead of hard delete, org-scoping on every table).
+# Every model in every app should inherit from these instead of re-declaring
+# id/timestamps/organization on each model.
+# ---------------------------------------------------------------------------
+
+
+class UUIDModel(models.Model):
+    """
+    Base model using a UUID primary key instead of an auto-increment integer.
+
+    Rationale (Database Architecture, Section 1): safe distributed uniqueness
+    across future offline/mobile clients and multi-tenant merges, without ID
+    collisions.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    class Meta:
+        abstract = True
+
+
+class TimeStampedModel(models.Model):
+    """created_at / updated_at on every table, per naming conventions."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class SoftDeleteModel(models.Model):
+    """
+    is_deleted / deleted_at / deleted_by — used for records that are
+    deactivated rather than removed. Financial/transactional tables should
+    generally prefer an explicit `is_active`/`status` field instead (see the
+    Database Architecture document), but this mixin is available for any
+    table that needs the generic soft-delete pattern.
+    """
+
+    is_deleted = models.BooleanField(default=False)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        abstract = True
+
+    def soft_delete(self, user=None):
+        from django.utils import timezone
+
+        self.is_deleted = True
+        self.deleted_at = timezone.now()
+        self.deleted_by = user
+        self.save(update_fields=["is_deleted", "deleted_at", "deleted_by"])
+
+
+class OrganizationScopedModel(models.Model):
+    """
+    Every table in the schema carries an organization_id (Database
+    Architecture, Section 0, Principle 3 — multi-tenancy groundwork).
+    Concrete models should inherit this alongside UUIDModel/TimeStampedModel.
+    """
+
+    organization = models.ForeignKey(
+        "core.Organization",
+        on_delete=models.PROTECT,
+        related_name="%(app_label)s_%(class)s_set",
+    )
+
+    class Meta:
+        abstract = True
+
+
+# ---------------------------------------------------------------------------
+# Concrete models
+# ---------------------------------------------------------------------------
+
+
+class Organization(UUIDModel, TimeStampedModel):
+    """
+    Root multi-tenant boundary (Database Architecture, Section 3.1).
+    V1 has exactly one row (Shezad Iron Scrap Dealer).
+    """
+
+    name = models.CharField(max_length=255)
+    business_type = models.CharField(max_length=100, default="Scrap & Recycling Dealer")
+    default_currency = models.CharField(max_length=3, default="PKR")
+    timezone = models.CharField(max_length=50, default="Asia/Karachi")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "organizations"
+        verbose_name = "Organization"
+        verbose_name_plural = "Organizations"
+
+    def __str__(self):
+        return self.name
+
+
+class Warehouse(UUIDModel, TimeStampedModel, OrganizationScopedModel):
+    """
+    Physical stock location (Database Architecture, Section 3.2).
+    V1 uses exactly one row per organization (`is_main=True`); V1.x
+    activates additional warehouses with no schema change required.
+    """
+
+    name = models.CharField(max_length=255)
+    address = models.TextField(blank=True)
+    is_main = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "warehouses"
+        verbose_name = "Warehouse"
+        verbose_name_plural = "Warehouses"
+        constraints = [
+            # Exactly one "main" warehouse per organization.
+            models.UniqueConstraint(
+                fields=["organization"],
+                condition=models.Q(is_main=True),
+                name="uniq_main_warehouse_per_org",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.organization.name})"
+
+
+class SystemSetting(UUIDModel, TimeStampedModel, OrganizationScopedModel):
+    """
+    Organization-scoped typed key/value configuration (Database
+    Architecture, Section 9.8) — e.g. low-stock default threshold,
+    large-balance alert threshold, invoice numbering prefix.
+    """
+
+    key = models.CharField(max_length=100)
+    value = models.JSONField()
+
+    class Meta:
+        db_table = "settings"
+        verbose_name = "Setting"
+        verbose_name_plural = "Settings"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "key"], name="uniq_setting_key_per_org"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.organization.name}:{self.key}"
+
+
+class AuditLog(UUIDModel):
+    """
+    Immutable, system-wide activity trail (Database Architecture,
+    Section 3.5). No UPDATE/DELETE should ever be permitted on this table
+    at the database privilege level, including for superusers — enforce
+    this with a dedicated, restricted DB role/GRANTs at deployment time;
+    this model intentionally exposes no update-friendly helper methods.
+    """
+
+    ACTION_CREATE = "CREATE"
+    ACTION_UPDATE = "UPDATE"
+    ACTION_CANCEL = "CANCEL"
+    ACTION_ADJUST = "ADJUST"
+    ACTION_CHOICES = [
+        (ACTION_CREATE, "Create"),
+        (ACTION_UPDATE, "Update"),
+        (ACTION_CANCEL, "Cancel"),
+        (ACTION_ADJUST, "Adjust"),
+    ]
+
+    organization = models.ForeignKey(
+        "core.Organization", on_delete=models.PROTECT, related_name="audit_logs"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="audit_logs",
+    )
+    action_type = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    entity_table = models.CharField(max_length=100)
+    entity_id = models.UUIDField()
+    before_value = models.JSONField(null=True, blank=True)
+    after_value = models.JSONField()
+    reason = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "audit_logs"
+        verbose_name = "Audit Log"
+        verbose_name_plural = "Audit Logs"
+        indexes = [
+            models.Index(fields=["organization", "entity_table", "entity_id"]),
+            models.Index(fields=["actor", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.action_type} {self.entity_table}:{self.entity_id}"
+
+    def save(self, *args, **kwargs):
+        # Audit rows are append-only: block updates at the ORM layer as a
+        # first line of defense (the authoritative enforcement is the DB
+        # privilege restriction noted in the class docstring).
+        if self.pk and AuditLog.objects.filter(pk=self.pk).exists():
+            raise ValueError("AuditLog rows are immutable and cannot be updated.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("AuditLog rows cannot be deleted.")

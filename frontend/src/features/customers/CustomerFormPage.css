@@ -1,0 +1,95 @@
+.customer-form-page {
+  max-width: 860px;
+}
+
+.customer-form-page__loading {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.customer-form-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.customer-form-page__code-badge {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.customer-form-page__section-title {
+  margin: 28px 0 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.customer-form-page__card > .customer-form-page__section-title:first-of-type {
+  margin-top: 0;
+}
+
+.customer-form-page__breadcrumb {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.customer-form-page__breadcrumb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.customer-form-page__breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.customer-form-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.customer-form-page__card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow-xs);
+}
+
+.customer-form-page__form-error {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.customer-form-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--surface-border);
+}

@@ -1,0 +1,181 @@
+.recent-transactions {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 28px;
+  box-shadow: var(--shadow-xs);
+}
+
+.recent-transactions__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.recent-transactions__title {
+  margin-bottom: 0;
+}
+
+.recent-transactions__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  width: 220px;
+  max-width: 100%;
+  margin-bottom: 14px;
+}
+
+.recent-transactions__search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.recent-transactions__search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 13px;
+  color: var(--text-secondary);
+  width: 100%;
+  font-family: var(--font-body);
+  cursor: not-allowed;
+}
+
+.recent-transactions__table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+}
+
+.recent-transactions__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.recent-transactions__table thead th {
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.recent-transactions__table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.recent-transactions__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.recent-transactions__table tbody tr:nth-child(even) td {
+  background: var(--surface-alt);
+}
+
+.recent-transactions__table tbody tr:hover td {
+  background: var(--primary-soft);
+}
+
+.recent-transactions__id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.recent-transactions__col-amount {
+  text-align: right;
+  font-weight: 700;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-badge--paid {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.status-badge--credit {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.status-badge--partial {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.recent-transactions__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.recent-transactions__pagination-info {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.recent-transactions__pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recent-transactions__pagination-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: not-allowed;
+}
+
+.recent-transactions__pagination-controls button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.recent-transactions__pagination-page {
+  min-width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
