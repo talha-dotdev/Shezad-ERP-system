@@ -1,11 +1,12 @@
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
 from django.db.models import Q, Count, Sum, Avg, Min, Max, Prefetch
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from apps.core.permissions import IsAuthenticated, OrgScopedPermission
+from apps.core.permissions import IsSameOrganization, HasPermissionCode
 from apps.suppliers.models import (
     MaterialCategory,
     SupplierCategory,
@@ -31,7 +32,7 @@ class MaterialCategoryViewSet(viewsets.ModelViewSet):
     These categories are organization-scoped but can be shared via parent relationships.
     """
     serializer_class = MaterialCategorySerializer
-    permission_classes = [IsAuthenticated, OrgScopedPermission]
+    permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'code', 'description']
     ordering_fields = ['name', 'code', 'created_at']
@@ -49,7 +50,7 @@ class SupplierCategoryViewSet(viewsets.ModelViewSet):
     Allows businesses to create custom supplier classifications.
     """
     serializer_class = SupplierCategorySerializer
-    permission_classes = [IsAuthenticated, OrgScopedPermission]
+    permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'code', 'description']
     ordering_fields = ['name', 'created_at']
@@ -79,7 +80,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
     - supplier.unblock: Unblock blocked suppliers (high privilege)
     """
     queryset = Supplier.objects.none()  # Set dynamically in get_queryset
-    permission_classes = [IsAuthenticated, OrgScopedPermission]
+    permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = [
         'supplier_code', 'company_name', 'contact_person',
@@ -308,7 +309,7 @@ class SupplierDocumentViewSet(viewsets.ModelViewSet):
     Handles file uploads, verification, and expiry tracking.
     """
     serializer_class = SupplierDocumentSerializer
-    permission_classes = [IsAuthenticated, OrgScopedPermission]
+    permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
     
     def get_queryset(self):
         org = self.request.user.organization

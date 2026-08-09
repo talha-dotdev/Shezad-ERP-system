@@ -21,10 +21,13 @@ wheels/
 .installed.cfg
 *.egg
 
-# Environment
-.env
-.env.local
-*.env.*
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
 
 # IDE
 .vscode/
@@ -32,19 +35,24 @@ wheels/
 *.swp
 *.swo
 
-# Logs
-*.log
+# Environment
+.env
+.env.local
+*.env.*
+
+# OS
+.DS_Store
+Thumbs.db
 
 # Coverage
 .coverage
 coverage/
 htmlcov/
 
-# Testing
-.pytest_cache/
-.mypy_cache/
-
-# OS
-.DS_Store
-Thumbs.db
+# Temporary files
+*.tmp
+*~
 ```
+
+apps/suppliers/urls.py
+apps/suppliers/views.py
