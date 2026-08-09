@@ -9,10 +9,10 @@ from apps.suppliers.views import (
 )
 
 router = DefaultRouter()
-router.register(r'material-categories', MaterialCategoryViewSet)
-router.register(r'supplier-categories', SupplierCategoryViewSet)
-router.register(r'suppliers', SupplierViewSet)
-router.register(r'supplier-documents', SupplierDocumentViewSet)
+router.register(r'material-categories', MaterialCategoryViewSet, basename='materialcategory')
+router.register(r'supplier-categories', SupplierCategoryViewSet, basename='suppliercategory')
+router.register(r'suppliers', SupplierViewSet, basename='supplier')
+router.register(r'supplier-documents', SupplierDocumentViewSet, basename='supplierdocument')
 
 urlpatterns = [
     path('', include(router.urls)),
