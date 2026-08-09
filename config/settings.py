@@ -44,6 +44,7 @@ LOCAL_APPS = [
     "apps.core",
     "apps.accounts",
     "apps.customers",  # Phase 2: Customers module (CRUD, search/filter/sort, soft-delete/archive)
+    "apps.suppliers",  # Phase 3: Suppliers module for Iron Scrap Dealer ERP
     # Sprint 2+ apps are registered here as they are built:
     # "apps.materials",
     # "apps.inventory",
