@@ -1,28 +1,38 @@
 ```
-__pycache__/
+# Django-specific ignores
 *.pyc
+__pycache__/
 *.pyo
 *.pyd
-*.log
-*.tmp
-*.swp
-.DS_Store
-Thumbs.db
+*.db
+*.sqlite3
+*.sqlite3-journal
+*.bak
+
+# Migrations
+apps/*/migrations/*.py
+!apps/*/migrations/__init__.py
+
+# Environment
 .env
 .env.local
 .env.*
-node_modules/
+
+# Dependencies
 venv/
 .venv/
-.mypy_cache/
-.pytest_cache/
-.coverage
-coverage/
-htmlcov/
-.vscode/
-.idea/
-dist/
-build/
-target/
-.gradle/
+env/
+.ENV/
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
 ```
