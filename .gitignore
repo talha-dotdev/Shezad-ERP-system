@@ -1,19 +1,28 @@
-# Environment variables
-.env
-.env.*
-
-# Python
-venv/
+```
 __pycache__/
-*.py[cod]
-
-# Django
-db.sqlite3
-media/
-
-# VS Code
-.vscode/
-
-# OS files
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.tmp
+*.swp
 .DS_Store
 Thumbs.db
+.env
+.env.local
+.env.*
+node_modules/
+venv/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.coverage
+coverage/
+htmlcov/
+.vscode/
+.idea/
+dist/
+build/
+target/
+.gradle/
+```
