@@ -23,7 +23,6 @@
   margin: 4px 0 0;
   font-size: 13px;
   color: var(--text-secondary);
-  text-transform: capitalize;
 }
 
 .suppliers-page__toolbar {
@@ -36,11 +35,61 @@
 
 .suppliers-page__toolbar .search-box {
   max-width: 340px;
+  flex: 1 1 240px;
 }
 
 .suppliers-page__filter {
   width: auto;
   min-width: 150px;
+}
+
+.suppliers-page__status-tabs {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+
+.suppliers-page__status-tab {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.suppliers-page__status-tab:hover {
+  color: var(--text-primary);
+}
+
+.suppliers-page__status-tab--active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.suppliers-page__archived-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.suppliers-page__archived-toggle input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
 }
 
 .suppliers-page__table-card {
@@ -61,10 +110,11 @@
   font-weight: 500;
 }
 
-.suppliers-page__action-error {
-  margin: 12px 0 0;
-  font-size: 12.5px;
+.suppliers-page__dialog-error {
+  margin: 8px 0 0;
+  font-size: 12px;
   color: var(--error);
+  font-weight: 600;
 }
 
 .suppliers-page__loading {
@@ -93,6 +143,49 @@
   100% {
     background-position: 0 50%;
   }
+}
+
+/* ================= Empty state =================
+   Previously this module only rendered correctly because
+   DashboardPage.css (loaded elsewhere in the app) happened to define
+   .empty-state globally — SuppliersListPage.jsx used the class with no
+   local definition of its own. Defined properly here so this page's
+   styling doesn't silently depend on another page having been loaded
+   first. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 40px 16px;
+  color: var(--text-secondary);
+}
+
+.empty-state svg {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.empty-state__detail {
+  margin: 0;
+  font-size: 12.5px;
+  max-width: 280px;
+  line-height: 1.5;
 }
 
 .suppliers-page__table-wrap {
@@ -163,10 +256,6 @@
   background: var(--primary-soft);
 }
 
-.suppliers-page__capitalize {
-  text-transform: capitalize;
-}
-
 .suppliers-page__name-link {
   color: var(--primary);
   font-weight: 700;
@@ -185,5 +274,135 @@
 .suppliers-page__row-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+/* ================= Responsive: tablet =================
+   Table stays a table but tightens up and drops to horizontal scroll
+   only if truly needed — most 768–1024px viewports still fit it. */
+@media (max-width: 1024px) {
+  .suppliers-page__table {
+    font-size: 12.5px;
+  }
+
+  .suppliers-page__table tbody td,
+  .suppliers-page__table thead th {
+    padding: 10px 10px;
+  }
+}
+
+/* ================= Responsive: mobile card transform =================
+   Below 640px a data-heavy table becomes unreadable and forces
+   horizontal scrolling / tiny tap targets — the exact anti-patterns
+   called out in the module brief. Instead of scrolling, each row
+   becomes a self-contained card: the CSS-only "data-label" technique
+   below hides the header row and re-lays every <td> as a labeled block,
+   using the data-label attribute SuppliersListPage.jsx already sets on
+   every cell. No JS branching or separate mobile component needed. */
+@media (max-width: 640px) {
+  .suppliers-page__toolbar .search-box {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .suppliers-page__filter {
+    flex: 1 1 auto;
+  }
+
+  .suppliers-page__table-card {
+    padding: 14px;
+  }
+
+  .suppliers-page__table-wrap {
+    overflow-x: visible;
+    border: none;
+  }
+
+  .suppliers-page__table {
+    display: block;
+  }
+
+  .suppliers-page__table thead {
+    display: none;
+  }
+
+  .suppliers-page__table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .suppliers-page__table tbody tr {
+    display: block;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 4px 0;
+  }
+
+  .suppliers-page__table tbody tr:nth-child(even) td {
+    background: transparent;
+  }
+
+  .suppliers-page__table tbody tr:hover td {
+    background: transparent;
+  }
+
+  .suppliers-page__table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px dashed var(--surface-border);
+    white-space: normal;
+    text-align: right;
+  }
+
+  .suppliers-page__table tbody tr td:last-child {
+    border-bottom: none;
+  }
+
+  .suppliers-page__table tbody td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* Company name acts as the card's title — give it its own row style */
+  .suppliers-page__table tbody td[data-label="Company"] {
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--surface-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .suppliers-page__table tbody td[data-label="Company"]::before {
+    display: none;
+  }
+
+  .suppliers-page__table tbody td[data-label="Company"] .suppliers-page__name-link {
+    font-size: 14.5px;
+  }
+
+  .suppliers-page__col-actions {
+    text-align: left;
+  }
+
+  .suppliers-page__row-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .suppliers-page__row-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+  }
 }

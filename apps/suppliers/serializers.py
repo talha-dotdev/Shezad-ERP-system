@@ -64,7 +64,7 @@ class SupplierDocumentSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'supplier', 'document_type', 'document_type_display',
             'file', 'file_size', 'expiry_date', 'is_expired',
-            'verified_by', 'verified_at', 'remarks',
+            'verified_by', 'verified_at', 'notes',
             'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'verified_by', 'verified_at', 'created_at', 'updated_at']
@@ -92,7 +92,7 @@ class SupplierListSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     primary_materials = serializers.SerializerMethodField()
     created_by_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
-    is_blocked = serializers.BooleanField(source='status', read_only=True)
+    is_blocked = serializers.SerializerMethodField()
     
     class Meta:
         model = Supplier
@@ -104,6 +104,9 @@ class SupplierListSerializer(serializers.ModelSerializer):
             'created_by', 'created_by_name', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'created_by']
+    
+    def get_is_blocked(self, obj):
+        return obj.status == 'blocked'
     
     def get_primary_materials(self, obj):
         # Get materials marked as primary
@@ -212,8 +215,22 @@ class SupplierCreateUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Supplier
         fields = [
-            # Basic Info
-            'supplier_code', 'company_name', 'contact_person',
+            # 'id' is read-only here so the create response includes it —
+            # without this, SupplierFormPage.jsx's post-create
+            # navigate(`/suppliers/${saved.id}`) was landing on
+            # "/suppliers/undefined" (this serializer's response had no
+            # 'id' key at all), and SupplierDetailPage would then request
+            # GET /suppliers/suppliers/undefined/. Customers doesn't hit
+            # this because it uses one serializer for both create and
+            # retrieve; Suppliers split them, so 'id' has to be added
+            # back explicitly on this one.
+            'id',
+
+            # Basic Info — supplier_code intentionally excluded: it is
+            # generated in Supplier.save() (see models.py), the same
+            # pattern as Customer.customer_code, so the create form never
+            # has to ask for it and can't collide with another supplier.
+            'company_name', 'contact_person',
             'mobile_primary', 'mobile_whatsapp', 'email',
             
             # Tax & Compliance
@@ -248,24 +265,6 @@ class SupplierCreateUpdateSerializer(serializers.ModelSerializer):
             'materials_data',
         ]
     
-    def validate_supplier_code(self, value):
-        """Ensure supplier code is unique per organization."""
-        request = self.context.get('request')
-        if request and hasattr(request, 'user') and hasattr(request.user, 'organization'):
-            org = request.user.organization
-            supplier_id = self.instance.id if self.instance else None
-            
-            exists = Supplier.objects.filter(
-                organization=org,
-                supplier_code=value
-            ).exclude(id=supplier_id).exists()
-            
-            if exists:
-                raise serializers.ValidationError(
-                    _("Supplier code already exists for this organization.")
-                )
-        return value
-    
     def validate_mobile_primary(self, value):
         """Ensure mobile number is unique per organization for active suppliers."""
         request = self.context.get('request')
@@ -290,6 +289,28 @@ class SupplierCreateUpdateSerializer(serializers.ModelSerializer):
         """Ensure credit limit is non-negative."""
         if value < 0:
             raise serializers.ValidationError(_("Credit limit cannot be negative."))
+        return value
+
+    def validate_status(self, value):
+        """
+        Block/unblock must go through Supplier.block()/unblock() (wired to
+        the 'block'/'unblock' actions in SupplierViewSet, gated by the
+        'supplier.block' permission) so blocked_by/blocked_reason/blocked_at
+        are always set correctly. Without this check, anyone with the much
+        more common 'supplier.update' permission could PATCH status:
+        "blocked" directly through this same serializer — silently
+        bypassing the reason requirement, the audit trail, and the
+        block-specific permission check.
+        """
+        current_status = self.instance.status if self.instance else None
+        if value == 'blocked' and current_status != 'blocked':
+            raise serializers.ValidationError(
+                _("Use the 'Block' action to block a supplier — it records who blocked them, when, and why.")
+            )
+        if current_status == 'blocked' and value != 'blocked':
+            raise serializers.ValidationError(
+                _("Use the 'Unblock' action to reactivate a blocked supplier.")
+            )
         return value
     
     def create(self, validated_data):

@@ -138,7 +138,7 @@ class SupplierDocumentAdmin(admin.ModelAdmin):
         'verified_by', 'verified_at', 'is_expired_indicator', 'created_at'
     ]
     list_filter = ['document_type', 'verified_at', 'expiry_date', 'organization']
-    search_fields = ['supplier__company_name', 'remarks']
+    search_fields = ['supplier__company_name', 'notes']
     readonly_fields = ['verified_by', 'verified_at', 'created_at', 'updated_at']
     ordering = ['-created_at']
     raw_id_fields = ['supplier', 'verified_by']

@@ -1,7 +1,39 @@
-from django.db import models
+from django.db import models, transaction
+from django.db.models import IntegerField
+from django.db.models.functions import Cast, Substr
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import UUIDModel, TimeStampedModel, OrganizationScopedModel, SoftDeleteModel
+
+SUPPLIER_CODE_PREFIX = "SUP-"
+
+
+def _next_supplier_code(organization_id):
+    """
+    Next sequential supplier_code for an organization, e.g. "SUP-0001".
+
+    Mirrors apps.customers.models._next_customer_code exactly (same
+    select_for_update-inside-atomic-transaction approach, same reasoning
+    for ordering by the cast numeric suffix rather than the raw string).
+    Added because Supplier.supplier_code was previously a required,
+    manually-typed field on SupplierCreateUpdateSerializer — unlike every
+    other coded entity in this project (Customer), which auto-generates
+    its code server-side. That inconsistency is what the previous
+    Supplier form was hitting: no code = required-field validation error
+    with no field in the UI to satisfy it.
+    """
+    last_number = (
+        Supplier.objects.select_for_update()
+        .filter(organization_id=organization_id, supplier_code__startswith=SUPPLIER_CODE_PREFIX)
+        .annotate(
+            code_number=Cast(Substr("supplier_code", len(SUPPLIER_CODE_PREFIX) + 1), IntegerField())
+        )
+        .order_by("-code_number")
+        .values_list("code_number", flat=True)
+        .first()
+    )
+    next_number = (last_number or 0) + 1
+    return f"{SUPPLIER_CODE_PREFIX}{next_number:04d}"
 
 
 class MaterialCategory(UUIDModel, TimeStampedModel, OrganizationScopedModel):
@@ -130,7 +162,8 @@ class Supplier(UUIDModel, TimeStampedModel, OrganizationScopedModel, SoftDeleteM
     supplier_code = models.CharField(
         max_length=20,
         unique=True,
-        help_text=_("Auto-generated unique identifier (e.g., SUP-2024-001)")
+        blank=True,
+        help_text=_("Auto-generated unique identifier (e.g., SUP-0001)")
     )
     company_name = models.CharField(
         max_length=255,
@@ -432,7 +465,19 @@ class Supplier(UUIDModel, TimeStampedModel, OrganizationScopedModel, SoftDeleteM
 
     def __str__(self):
         return f"{self.company_name} ({self.supplier_code})"
-    
+
+    def save(self, *args, **kwargs):
+        if not self.supplier_code:
+            # Lock held for the whole transaction (generation + insert) so
+            # two concurrent creates can't compute the same code — see
+            # _next_supplier_code's docstring and Customer.save() for the
+            # identical pattern this mirrors.
+            with transaction.atomic():
+                self.supplier_code = _next_supplier_code(self.organization_id)
+                super().save(*args, **kwargs)
+        else:
+            super().save(*args, **kwargs)
+
     def block(self, user, reason):
         """Block this supplier with audit trail."""
         from django.utils import timezone

@@ -2,10 +2,11 @@ from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.db.models import Q, Count, Sum, Avg, Min, Max, Prefetch
+from django.db.models import Q, Count, Sum, Avg, Min, Max, Prefetch, F
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.pagination import StandardResultsPagination
 from apps.core.permissions import IsSameOrganization, HasPermissionCode
 from apps.suppliers.models import (
     MaterialCategory,
@@ -33,10 +34,34 @@ class MaterialCategoryViewSet(viewsets.ModelViewSet):
     """
     serializer_class = MaterialCategorySerializer
     permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
+    pagination_class = StandardResultsPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'code', 'description']
     ordering_fields = ['name', 'code', 'created_at']
-    
+    ordering = ['name']
+
+    # Material categories are a lookup table under the Suppliers module —
+    # gated by the same supplier.* codes rather than inventing new ones,
+    # matching how the Supplier module's other lookup (SupplierCategory)
+    # is scoped below.
+    permission_code_map = {
+        'list': 'supplier.view',
+        'retrieve': 'supplier.view',
+        'create': 'supplier.create',
+        'update': 'supplier.update',
+        'partial_update': 'supplier.update',
+        'destroy': 'supplier.delete',
+    }
+
+    def get_permissions(self):
+        # HasPermissionCode (apps.core.permissions) reads
+        # `view.required_permission_code`; without this, no code is set
+        # and the permission class falls back to "must be authenticated"
+        # only, letting any signed-in user manage lookup data regardless
+        # of role. Set it per-action here, same pattern as CustomerViewSet.
+        self.required_permission_code = self.permission_code_map.get(self.action)
+        return super().get_permissions()
+
     def get_queryset(self):
         return MaterialCategory.objects.filter(
             organization=self.request.user.organization
@@ -51,10 +76,25 @@ class SupplierCategoryViewSet(viewsets.ModelViewSet):
     """
     serializer_class = SupplierCategorySerializer
     permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
+    pagination_class = StandardResultsPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'code', 'description']
     ordering_fields = ['name', 'created_at']
-    
+    ordering = ['name']
+
+    permission_code_map = {
+        'list': 'supplier.view',
+        'retrieve': 'supplier.view',
+        'create': 'supplier.create',
+        'update': 'supplier.update',
+        'partial_update': 'supplier.update',
+        'destroy': 'supplier.delete',
+    }
+
+    def get_permissions(self):
+        self.required_permission_code = self.permission_code_map.get(self.action)
+        return super().get_permissions()
+
     def get_queryset(self):
         return SupplierCategory.objects.filter(
             organization=self.request.user.organization
@@ -81,6 +121,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
     """
     queryset = Supplier.objects.none()  # Set dynamically in get_queryset
     permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
+    pagination_class = StandardResultsPagination
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = [
         'supplier_code', 'company_name', 'contact_person',
@@ -88,9 +129,34 @@ class SupplierViewSet(viewsets.ModelViewSet):
     ]
     ordering_fields = [
         'company_name', 'supplier_code', 'created_at', 'rating',
-        'current_balance', 'last_purchase_date'
+        'current_balance'
     ]
-    
+    ordering = ['-created_at']
+
+    # Required permission code per action/custom-action. HasPermissionCode
+    # reads `view.required_permission_code`; without this map every action
+    # (including the block/unblock/verify custom actions below) silently
+    # fell back to "must be authenticated" only, so ANY signed-in user —
+    # regardless of role — could create, edit, delete or block suppliers.
+    permission_code_map = {
+        'list': 'supplier.view',
+        'retrieve': 'supplier.view',
+        'create': 'supplier.create',
+        'update': 'supplier.update',
+        'partial_update': 'supplier.update',
+        'destroy': 'supplier.delete',
+        'restore': 'supplier.delete',
+        'block': 'supplier.block',
+        'unblock': 'supplier.block',
+        'analytics': 'supplier.view',
+        'ledger': 'supplier.view',
+        'stats': 'supplier.view',
+    }
+
+    def get_permissions(self):
+        self.required_permission_code = self.permission_code_map.get(self.action)
+        return super().get_permissions()
+
     def get_serializer_class(self):
         if self.action == 'list':
             return SupplierListSerializer
@@ -116,9 +182,9 @@ class SupplierViewSet(viewsets.ModelViewSet):
                 queryset=SupplierMaterial.objects.select_related('material')
             ),
             Prefetch(
-                'documents',
-                queryset=SupplierDocument.objects.order_by('-created_at')[:5]
-            )
+        'documents',
+        queryset=SupplierDocument.objects.order_by('-created_at')
+         )
         )
         
         # Filter by status
@@ -185,13 +251,64 @@ class SupplierViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         """Soft delete instead of hard delete."""
         instance.soft_delete(user=self.request.user)
-    
+
+    @action(detail=True, methods=['post'])
+    def restore(self, request, pk=None):
+        """
+        Restore a soft-deleted (archived) supplier.
+
+        Requires 'supplier.delete' permission, mirroring the Customers
+        module's restore action (archive/restore are treated as the same
+        permission — whoever can archive can also undo it).
+        """
+        supplier = self.get_object()
+        supplier.is_deleted = False
+        supplier.deleted_at = None
+        supplier.deleted_by = None
+        supplier.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'updated_at'])
+        return Response(SupplierDetailSerializer(supplier).data)
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        """
+        Supplier module dashboard/overview statistics.
+
+        Returns organization-scoped counts and balances only — no
+        analytics that depend on the not-yet-built Purchases/Payments
+        modules (see `analytics` action below for those placeholders).
+        """
+        org = request.user.organization
+        base_qs = Supplier.objects.filter(organization=org)
+        active_qs = base_qs.filter(is_deleted=False)
+
+        counts = active_qs.aggregate(
+            total=Count('id'),
+            active=Count('id', filter=Q(status='active')),
+            inactive=Count('id', filter=Q(status='inactive')),
+            blocked=Count('id', filter=Q(status='blocked')),
+            outstanding_balance=Sum('current_balance'),
+            with_outstanding=Count('id', filter=Q(current_balance__gt=0)),
+        )
+        archived = base_qs.filter(is_deleted=True).count()
+        recent = active_qs.order_by('-created_at')[:5]
+
+        return Response({
+            'total_suppliers': counts['total'] or 0,
+            'active_suppliers': counts['active'] or 0,
+            'inactive_suppliers': counts['inactive'] or 0,
+            'blocked_suppliers': counts['blocked'] or 0,
+            'archived_suppliers': archived,
+            'total_outstanding_balance': float(counts['outstanding_balance'] or 0),
+            'suppliers_with_outstanding_payments': counts['with_outstanding'] or 0,
+            'recently_added': SupplierListSerializer(recent, many=True).data,
+        })
+
     @action(detail=True, methods=['post'])
     def block(self, request, pk=None):
         """
         Block a supplier.
-        
-        Requires 'supplier.update' permission.
+
+        Requires 'supplier.block' permission (see `permission_code_map`).
         Blocked suppliers cannot create new purchase orders.
         """
         supplier = self.get_object()
@@ -222,16 +339,17 @@ class SupplierViewSet(viewsets.ModelViewSet):
     def unblock(self, request, pk=None):
         """
         Unblock a supplier.
-        
-        Requires 'supplier.unblock' permission (high privilege).
+
+        Requires 'supplier.block' permission (same code as blocking —
+        there's no separate "unblock" code in the Permission catalog,
+        see apps.accounts.roles). Enforced by `permission_code_map`
+        above via HasPermissionCode; the old `request.user.has_perm(...)`
+        check that used to live here was Django's built-in ModelBackend
+        permission system, which this project's custom User model does
+        not implement (`has_perm` just returns `is_superuser` — see
+        apps.accounts.models.User) — so it silently denied every
+        non-superuser regardless of their actual role permissions.
         """
-        # Check for special unblock permission
-        if not request.user.has_perm('suppliers.unblock_supplier'):
-            return Response(
-                {'detail': _('You do not have permission to unblock suppliers.')},
-                status=status.HTTP_403_FORBIDDEN
-            )
-        
         supplier = self.get_object()
         
         if supplier.status != 'blocked':
@@ -310,7 +428,22 @@ class SupplierDocumentViewSet(viewsets.ModelViewSet):
     """
     serializer_class = SupplierDocumentSerializer
     permission_classes = [IsAuthenticated, IsSameOrganization, HasPermissionCode]
-    
+    pagination_class = StandardResultsPagination
+
+    permission_code_map = {
+        'list': 'supplier.view',
+        'retrieve': 'supplier.view',
+        'create': 'supplier.update',
+        'update': 'supplier.update',
+        'partial_update': 'supplier.update',
+        'destroy': 'supplier.update',
+        'verify': 'supplier.verify_document',
+    }
+
+    def get_permissions(self):
+        self.required_permission_code = self.permission_code_map.get(self.action)
+        return super().get_permissions()
+
     def get_queryset(self):
         org = self.request.user.organization
         supplier_id = self.request.query_params.get('supplier')
@@ -340,17 +473,13 @@ class SupplierDocumentViewSet(viewsets.ModelViewSet):
     def verify(self, request, pk=None):
         """
         Mark a document as verified.
-        
-        Requires 'supplier.verify_document' permission.
+
+        Requires 'supplier.verify_document' permission — enforced via
+        `permission_code_map`/HasPermissionCode above, same fix as
+        SupplierViewSet.unblock (the old has_perm() check here always
+        denied non-superusers; see that action's docstring for why).
         """
         document = self.get_object()
-        
-        if not request.user.has_perm('suppliers.verify_supplierdocument'):
-            return Response(
-                {'detail': _('You do not have permission to verify documents.')},
-                status=status.HTTP_403_FORBIDDEN
-            )
-        
         document.verified_by = request.user
         document.verified_at = timezone.now()
         document.save(update_fields=['verified_by', 'verified_at', 'updated_at'])

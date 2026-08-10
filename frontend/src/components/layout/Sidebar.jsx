@@ -120,7 +120,7 @@ const icons = {
 const NAV_ITEMS = [
   { label: "Dashboard", path: "/dashboard", icon: "dashboard" },
   { label: "Customers", path: "/customers", icon: "customers", requiredPermission: "customer.view" },
-  { label: "Suppliers", path: "/suppliers", icon: "suppliers" },
+  { label: "Suppliers", path: "/suppliers", icon: "suppliers", requiredPermission: "supplier.view" },
   { label: "Inventory", path: "/inventory", icon: "inventory" },
   { label: "Purchases", path: "/purchases", icon: "purchases" },
   { label: "Sales", path: "/sales", icon: "sales" },

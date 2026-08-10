@@ -30,7 +30,11 @@ export default function ConfirmDialog({
         <h2 id="confirm-dialog-title" className="confirm-dialog__title">
           {title}
         </h2>
-        <p className="confirm-dialog__message">{message}</p>
+        {typeof message === "string" ? (
+          <p className="confirm-dialog__message">{message}</p>
+        ) : (
+          <div className="confirm-dialog__message">{message}</div>
+        )}
         <div className="confirm-dialog__actions">
           <button type="button" className="confirm-dialog__button confirm-dialog__button--ghost" onClick={onCancel}>
             {cancelLabel}

@@ -16,7 +16,9 @@ import CustomerProfilePage from "./features/customers/CustomerProfilePage.jsx";
 import TwoFactorSettingsPage from "./features/security/TwoFactorSettingsPage.jsx";
 import SessionsPage from "./features/security/SessionsPage.jsx";
 import LoginHistoryPage from "./features/security/LoginHistoryPage.jsx";
-import SuppliersListPage from "./features/suppliers/SuppliersListPage";
+import SuppliersListPage from "./features/suppliers/SuppliersListPage.jsx";
+import SupplierFormPage from "./features/suppliers/SupplierFormPage.jsx";
+import SupplierDetailPage from "./features/suppliers/SupplierDetailPage.jsx";
 /**
  * Phase 5 — wraps the Customers routes' content with a re-authentication
  * check. A small local component (rather than inlining) so it can call
@@ -167,9 +169,73 @@ export default function App() {
               }
             />
             <Route path="/" element={<Navigate to="/login" replace />} />
-            <Route path="/suppliers" element={<ProtectedRoute><SuppliersListPage /></ProtectedRoute>} />
-<Route path="/suppliers/new" element={<ProtectedRoute requirePermission="supplier.create"><SuppliersListPage /></ProtectedRoute>} /> 
-{/* Note: You will need to create the Form component later, but this route prevents a crash */}
+            {/*
+              Suppliers routes follow the exact same wrapping order as
+              Customers above (ProtectedRoute -> DashboardLayout ->
+              RequirePermission -> Page). Two bugs from the previous
+              version are fixed here:
+              1. `/suppliers` and `/suppliers/new` both rendered
+                 SuppliersListPage — there was no way to reach a create
+                 form at all.
+              2. Neither route was wrapped in DashboardLayout, so the
+                 page rendered with no sidebar/topbar, and neither was
+                 wrapped in RequirePermission, so ProtectedRoute's
+                 `requirePermission` prop (which doesn't exist on that
+                 component) silently did nothing — any authenticated
+                 user could reach the page from the URL bar regardless
+                 of role.
+              Suppliers isn't in STEP_UP_PROTECTED_SCOPES (only
+              "customers" is, by default — see config/settings.py), so
+              no StepUpGuard wrapper here, matching that config.
+            */}
+            <Route
+              path="/suppliers"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout>
+                    <RequirePermission code="supplier.view">
+                      <SuppliersListPage />
+                    </RequirePermission>
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/suppliers/new"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout>
+                    <RequirePermission code="supplier.create">
+                      <SupplierFormPage />
+                    </RequirePermission>
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/suppliers/:id"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout>
+                    <RequirePermission code="supplier.view">
+                      <SupplierDetailPage />
+                    </RequirePermission>
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/suppliers/:id/edit"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout>
+                    <RequirePermission code="supplier.update">
+                      <SupplierFormPage />
+                    </RequirePermission>
+                  </DashboardLayout>
+                </ProtectedRoute>
+              }
+            />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

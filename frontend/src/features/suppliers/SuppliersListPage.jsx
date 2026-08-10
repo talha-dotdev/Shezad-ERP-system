@@ -1,85 +1,209 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { Plus, Search, Filter, MoreVertical, Edit2, Trash2, Eye, Archive, RefreshCw } from "lucide-react";
-import { suppliersService } from "../../api/suppliersService";
-import { useAuth } from "../../context/AuthContext";
-import toast from "react-hot-toast";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import SearchBox from "../../components/common/SearchBox.jsx";
+import Pagination from "../../components/common/Pagination.jsx";
+import StatusBadge from "../../components/common/StatusBadge.jsx";
+import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
+import { formatCurrency, formatDate } from "../../utils/formatCurrency.js";
+import { getApiErrorMessage } from "../../utils/apiError.js";
+import { useAuth } from "../../context/AuthContext.jsx";
+import {
+  archiveSupplier,
+  blockSupplier,
+  listSupplierCategories,
+  listSuppliers,
+  restoreSupplier,
+  unblockSupplier,
+} from "../../api/suppliersService.js";
 import "./SuppliersListPage.css";
 
-const SuppliersListPage = () => {
+const PAGE_SIZE = 20;
+
+const SORT_COLUMNS = [
+  { key: "supplier_code", label: "Code" },
+  { key: "company_name", label: "Company" },
+  { key: "current_balance", label: "Balance" },
+  { key: "created_at", label: "Added" },
+];
+
+const STATUS_TABS = [
+  { value: "", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+  { value: "blocked", label: "Blocked" },
+];
+
+export default function SuppliersListPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
-  const [suppliers, setSuppliers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [showDeleted, setShowDeleted] = useState(false);
 
-  const fetchSuppliers = async () => {
-    setLoading(true);
-    try {
-      const params = {
-        page,
-        search,
-        status: statusFilter !== "all" ? statusFilter : undefined,
-        is_deleted: showDeleted ? true : undefined,
-      };
-      const response = await suppliersService.list(params);
-      setSuppliers(response.data.results);
-      setTotalPages(Math.ceil(response.data.count / 20)); // Assuming page size 20
-    } catch (error) {
-      console.error("Failed to fetch suppliers:", error);
-      toast.error("Failed to load suppliers");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const canCreate = hasPermission("supplier.create");
+  const canUpdate = hasPermission("supplier.update");
+  const canDelete = hasPermission("supplier.delete");
+  const canBlock = hasPermission("supplier.block");
+  const canViewFinancials = hasPermission("supplier.modify_financials");
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
+  const [archivedOnly, setArchivedOnly] = useState(false);
+  const [ordering, setOrdering] = useState("-created_at");
+  const [page, setPage] = useState(1);
+
+  const [data, setData] = useState({ results: [], count: 0 });
+  const [categories, setCategories] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // pendingAction: { type: 'archive' | 'restore' | 'block' | 'unblock', supplier }
+  const [pendingAction, setPendingAction] = useState(null);
+  const [blockReason, setBlockReason] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [isActing, setIsActing] = useState(false);
 
   useEffect(() => {
-    fetchSuppliers();
-  }, [page, search, statusFilter, showDeleted]);
+    listSupplierCategories({ page_size: 100, is_active: true })
+      .then((result) => setCategories(result.results || []))
+      .catch(() => setCategories([])); // Non-fatal — the filter just won't have options.
+  }, []);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this supplier?")) return;
+  const fetchSuppliers = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
     try {
-      await suppliersService.delete(id);
-      toast.success("Supplier deleted successfully");
-      fetchSuppliers();
-    } catch (error) {
-      toast.error("Failed to delete supplier");
+      const result = await listSuppliers({
+        search: search || undefined,
+        category: category || undefined,
+        status: status || undefined,
+        archived: archivedOnly ? "true" : undefined,
+        ordering,
+        page,
+        page_size: PAGE_SIZE,
+      });
+      // Defensive but not blind: log a clear diagnostic if the backend
+      // ever returns a shape without `results` (e.g. hitting the wrong
+      // endpoint) instead of silently rendering an empty list, which is
+      // what made the original crash so hard to track down.
+      if (!result || !Array.isArray(result.results)) {
+        console.error("Unexpected suppliers API response shape:", result);
+        throw new Error("Unexpected response from the server.");
+      }
+      setData(result);
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Couldn't load suppliers."));
+      setData({ results: [], count: 0 });
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, [search, category, status, archivedOnly, ordering, page]);
 
-  const handleRestore = async (id) => {
-    try {
-      await suppliersService.restore(id);
-      toast.success("Supplier restored successfully");
-      fetchSuppliers();
-    } catch (error) {
-      toast.error("Failed to restore supplier");
-    }
-  };
+  useEffect(() => {
+    const timer = setTimeout(fetchSuppliers, search ? 300 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchSuppliers]);
 
-  const canView = hasPermission("supplier.view");
-  const canCreate = hasPermission("supplier.create");
-  const canEdit = hasPermission("supplier.update");
-  const canDelete = hasPermission("supplier.delete");
+  useEffect(() => {
+    setPage(1);
+  }, [search, category, status, archivedOnly, ordering]);
 
-  if (!canView) {
-    return <div className="p-8 text-center text-gray-500">You do not have permission to view suppliers.</div>;
+  function toggleSort(columnKey) {
+    setOrdering((current) => {
+      if (current === columnKey) return `-${columnKey}`;
+      if (current === `-${columnKey}`) return columnKey;
+      return columnKey;
+    });
   }
+
+  function sortIndicator(columnKey) {
+    if (ordering === columnKey) return "\u2191";
+    if (ordering === `-${columnKey}`) return "\u2193";
+    return "";
+  }
+
+  async function handleConfirmAction() {
+    if (!pendingAction) return;
+    setActionError("");
+    setIsActing(true);
+    try {
+      const { type, supplier } = pendingAction;
+      if (type === "archive") await archiveSupplier(supplier.id);
+      if (type === "restore") await restoreSupplier(supplier.id);
+      if (type === "block") await blockSupplier(supplier.id, blockReason);
+      if (type === "unblock") await unblockSupplier(supplier.id);
+      setPendingAction(null);
+      setBlockReason("");
+      fetchSuppliers();
+    } catch (err) {
+      setActionError(getApiErrorMessage(err, "That action couldn't be completed."));
+    } finally {
+      setIsActing(false);
+    }
+  }
+
+  const suppliers = data.results || [];
+  const hasResults = suppliers.length > 0;
+
+  const activeFilterCount = useMemo(
+    () => [category, status, archivedOnly ? "archived" : ""].filter(Boolean).length,
+    [category, status, archivedOnly]
+  );
+
+  function statusBadge(supplier) {
+    if (supplier.status === "blocked") return <StatusBadge variant="danger">Blocked</StatusBadge>;
+    if (supplier.status === "inactive") return <StatusBadge variant="warning">Inactive</StatusBadge>;
+    return <StatusBadge variant="success">Active</StatusBadge>;
+  }
+
+  function dialogCopy() {
+    if (!pendingAction) return {};
+    const { type, supplier } = pendingAction;
+    const name = supplier?.company_name;
+    switch (type) {
+      case "archive":
+        return {
+          title: "Archive this supplier?",
+          message: `${name} will be hidden from the active list. You can restore them anytime from the Archived filter.`,
+          confirmLabel: "Archive",
+          tone: "danger",
+        };
+      case "restore":
+        return {
+          title: "Restore this supplier?",
+          message: `${name} will reappear in the active suppliers list.`,
+          confirmLabel: "Restore",
+          tone: "primary",
+        };
+      case "block":
+        return {
+          title: "Block this supplier?",
+          message: `${name} will not be able to be used on new purchase orders until unblocked. This action is logged.`,
+          confirmLabel: "Block",
+          tone: "danger",
+        };
+      case "unblock":
+        return {
+          title: "Unblock this supplier?",
+          message: `${name} will be reactivated and usable on new purchase orders again.`,
+          confirmLabel: "Unblock",
+          tone: "primary",
+        };
+      default:
+        return {};
+    }
+  }
+
+  const dialog = dialogCopy();
 
   return (
     <div className="suppliers-page">
-      {/* Header */}
       <div className="suppliers-page__header">
         <div>
           <h1 className="suppliers-page__title">Suppliers</h1>
           <p className="suppliers-page__subtitle">
-            {suppliers.length ?? 0} {statusFilter === "archived" ? "archived" : ""} supplier
-            {suppliers.length === 1 ? "" : "s"}
+            {data.count ?? 0} supplier{data.count === 1 ? "" : "s"}
+            {activeFilterCount > 0 ? " \u00b7 filtered" : ""}
+            {" \u00b7 manage scrap and material suppliers, balances, and documents"}
           </p>
         </div>
         {canCreate && (
@@ -92,163 +216,200 @@ const SuppliersListPage = () => {
         )}
       </div>
 
-      {/* Filters */}
       <div className="suppliers-page__toolbar">
-        <input
-          type="text"
-          placeholder="Search by name, code, or contact..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="form-input"
-          style={{ maxWidth: "340px" }}
-        />
-        
+        <SearchBox placeholder="Search by name, code, contact, phone, email..." onChange={setSearch} />
+
         <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
           className="form-select suppliers-page__filter"
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          aria-label="Filter by category"
         >
-          <option value="all">All Status</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="blocked">Blocked</option>
+          <option value="">All categories</option>
+          {categories.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
         </select>
 
-        <button
-          onClick={() => setShowDeleted(!showDeleted)}
-          className={`btn ${showDeleted ? 'btn--danger' : 'btn--secondary'}`}
-        >
-          <Archive size={18} />
-          {showDeleted ? "Hide Deleted" : "Show Deleted"}
-        </button>
+        <div className="suppliers-page__status-tabs" role="tablist" aria-label="Filter by status">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value || "all"}
+              type="button"
+              role="tab"
+              aria-selected={status === tab.value}
+              className={`suppliers-page__status-tab${status === tab.value ? " suppliers-page__status-tab--active" : ""}`}
+              onClick={() => setStatus(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="suppliers-page__archived-toggle">
+          <input
+            type="checkbox"
+            checked={archivedOnly}
+            onChange={(event) => setArchivedOnly(event.target.checked)}
+          />
+          Archived only
+        </label>
       </div>
 
-      {/* Table */}
       <div className="suppliers-page__table-card">
-        {loading ? (
+        {error && <p className="suppliers-page__error">{error}</p>}
+
+        {!error && isLoading && (
           <div className="suppliers-page__loading">
             {Array.from({ length: 6 }).map((_, index) => (
               <div className="suppliers-page__skeleton-row" key={index} />
             ))}
           </div>
-        ) : suppliers.length === 0 ? (
+        )}
+
+        {!error && !isLoading && !hasResults && (
           <div className="empty-state">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <circle cx="7.2" cy="6.2" r="2.7" />
-              <path d="M2 17c0-2.9 2.3-5.2 5.2-5.2S12.4 14.1 12.4 17" strokeLinecap="round" />
+              <path d="M2.5 5.5h8.3v7.4H2.5z" />
+              <path d="M10.8 8.3h3.6l2.6 2.6v2h-6.2" />
+              <circle cx="6" cy="15.3" r="1.6" />
+              <circle cx="13.6" cy="15.3" r="1.6" />
             </svg>
             <p className="empty-state__title">
-              {search || statusFilter !== "all" ? "No matching suppliers" : "No suppliers yet"}
+              {search || activeFilterCount > 0 ? "No matching suppliers" : "No suppliers yet"}
             </p>
             <p className="empty-state__detail">
-              {search || statusFilter !== "all"
+              {search || activeFilterCount > 0
                 ? "Try a different search term or clear the filters."
                 : "Add your first supplier to start tracking purchases and balances."}
             </p>
           </div>
-        ) : (
-          <div className="suppliers-page__table-wrap">
-            <table className="suppliers-page__table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Company Name</th>
-                  <th>Contact</th>
-                  <th>Category</th>
-                  <th>Status</th>
-                  <th>Balance</th>
-                  <th className="suppliers-page__col-actions">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suppliers.map((supplier) => (
-                  <tr key={supplier.id}>
-                    <td className="font-mono text-sm text-blue-600">{supplier.supplier_code}</td>
-                    <td>
-                      <a href={`/suppliers/${supplier.id}`} className="suppliers-page__name-link">
-                        {supplier.company_name}
-                      </a>
-                    </td>
-                    <td className="suppliers-page__capitalize">
-                      <div>{supplier.contact_person}</div>
-                      <div className="text-sm text-gray-500">{supplier.mobile_primary}</div>
-                    </td>
-                    <td className="suppliers-page__capitalize">{supplier.category?.name || "Uncategorized"}</td>
-                    <td>
-                      <span className={`status-badge ${
-                        supplier.status === 'active' ? 'status-badge--success' :
-                        supplier.status === 'blocked' ? 'status-badge--danger' :
-                        'status-badge--neutral'
-                      }`}>
-                        {supplier.status}
-                      </span>
-                    </td>
-                    <td>${parseFloat(supplier.current_balance || 0).toLocaleString()}</td>
-                    <td className="suppliers-page__col-actions">
-                      <div className="suppliers-page__row-actions">
-                        {canView && (
-                          <button 
-                            onClick={() => navigate(`/suppliers/${supplier.id}`)} 
-                            className="btn btn--secondary btn--sm"
-                          >
-                            View
-                          </button>
-                        )}
-                        {canEdit && !showDeleted && (
-                          <button 
-                            onClick={() => navigate(`/suppliers/${supplier.id}/edit`)} 
-                            className="btn btn--primary btn--sm"
-                          >
-                            Edit
-                          </button>
-                        )}
-                        {canDelete && !showDeleted ? (
-                          <button 
-                            onClick={() => handleDelete(supplier.id)} 
-                            className="btn btn--danger btn--sm"
-                          >
-                            Delete
-                          </button>
-                        ) : showDeleted && (
-                          <button 
-                            onClick={() => handleRestore(supplier.id)} 
-                            className="btn btn--success btn--sm"
-                          >
-                            Restore
-                          </button>
-                        )}
-                      </div>
-                    </td>
+        )}
+
+        {!error && !isLoading && hasResults && (
+          <>
+            <div className="suppliers-page__table-wrap">
+              <table className="suppliers-page__table">
+                <thead>
+                  <tr>
+                    {SORT_COLUMNS.map((column) => (
+                      <th key={column.key}>
+                        <button type="button" className="suppliers-page__sort-btn" onClick={() => toggleSort(column.key)}>
+                          {column.label}
+                          <span className="suppliers-page__sort-icon">{sortIndicator(column.key)}</span>
+                        </button>
+                      </th>
+                    ))}
+                    <th>Contact</th>
+                    <th>Phone</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th className="suppliers-page__col-actions">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {suppliers.map((supplier) => (
+                    <tr key={supplier.id} data-testid="supplier-row">
+                      <td data-label="Code">{supplier.supplier_code}</td>
+                      <td data-label="Company">
+                        <Link to={`/suppliers/${supplier.id}`} className="suppliers-page__name-link">
+                          {supplier.company_name}
+                        </Link>
+                      </td>
+                      <td data-label="Balance">
+                        {canViewFinancials ? formatCurrency(supplier.current_balance) : "\u2014"}
+                      </td>
+                      <td data-label="Added">{formatDate(supplier.created_at)}</td>
+                      <td data-label="Contact">{supplier.contact_person || "\u2014"}</td>
+                      <td data-label="Phone">{supplier.mobile_primary}</td>
+                      <td data-label="Category">{supplier.category_name || "\u2014"}</td>
+                      <td data-label="Status">{statusBadge(supplier)}</td>
+                      <td className="suppliers-page__col-actions" data-label="Actions">
+                        <div className="suppliers-page__row-actions">
+                          <Link to={`/suppliers/${supplier.id}`} className="btn btn--secondary btn--sm">
+                            View
+                          </Link>
+                          {canUpdate && (
+                            <Link to={`/suppliers/${supplier.id}/edit`} className="btn btn--secondary btn--sm">
+                              Edit
+                            </Link>
+                          )}
+                          {canBlock && supplier.status !== "blocked" && (
+                            <button
+                              type="button"
+                              className="btn btn--warning btn--sm"
+                              onClick={() => setPendingAction({ type: "block", supplier })}
+                            >
+                              Block
+                            </button>
+                          )}
+                          {canBlock && supplier.status === "blocked" && (
+                            <button
+                              type="button"
+                              className="btn btn--secondary btn--sm"
+                              onClick={() => setPendingAction({ type: "unblock", supplier })}
+                            >
+                              Unblock
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              className="btn btn--danger btn--sm"
+                              onClick={() =>
+                                setPendingAction({
+                                  type: supplier.is_deleted ? "restore" : "archive",
+                                  supplier,
+                                })
+                              }
+                            >
+                              {supplier.is_deleted ? "Restore" : "Archive"}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination page={page} pageSize={PAGE_SIZE} count={data.count || 0} onPageChange={setPage} />
+          </>
         )}
       </div>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="pagination">
-          <button
-            disabled={page === 1}
-            onClick={() => setPage(p => p - 1)}
-            className="btn btn--secondary"
-          >
-            Previous
-          </button>
-          <span className="pagination__info">Page {page} of {totalPages}</span>
-          <button
-            disabled={page === totalPages}
-            onClick={() => setPage(p => p + 1)}
-            className="btn btn--secondary"
-          >
-            Next
-          </button>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={dialog.title}
+        message={
+          pendingAction?.type === "block" ? (
+            <>
+              <p style={{ marginBottom: "0.6rem" }}>{dialog.message}</p>
+              <textarea
+                className="form-textarea"
+                placeholder="Reason for blocking (optional but recommended)"
+                value={blockReason}
+                onChange={(event) => setBlockReason(event.target.value)}
+                rows={3}
+              />
+              {actionError && <p className="suppliers-page__dialog-error">{actionError}</p>}
+            </>
+          ) : (
+            actionError || dialog.message
+          )
+        }
+        confirmLabel={isActing ? "Working..." : dialog.confirmLabel}
+        tone={dialog.tone}
+        onConfirm={handleConfirmAction}
+        onCancel={() => {
+          setPendingAction(null);
+          setBlockReason("");
+          setActionError("");
+        }}
+      />
     </div>
   );
-};
-
-export default SuppliersListPage;
+}
