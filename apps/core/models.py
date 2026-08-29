@@ -104,6 +104,19 @@ class Organization(UUIDModel, TimeStampedModel):
     default_currency = models.CharField(max_length=3, default="PKR")
     timezone = models.CharField(max_length=50, default="Asia/Karachi")
     is_active = models.BooleanField(default=True)
+    # Reports module letterhead (module brief: printed/exported reports and
+    # statements need a company header). Optional — a report/statement's
+    # printed header simply omits a blank line rather than showing a
+    # placeholder, so this is safe to leave unset.
+    address = models.TextField(blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    email = models.EmailField(blank=True)
+    # Settings module (Company Profile): optional company logo, used on
+    # Reports/PDF/Excel letterheads and printed receipts/statements
+    # wherever apps.reports.exporters._company_lines()'s consumers render
+    # one. Blank/None is safe everywhere that already reads it — those
+    # call sites already handle a missing logo by simply not drawing one.
+    logo = models.ImageField(upload_to="organization_logos/", blank=True, null=True)
 
     class Meta:
         db_table = "organizations"

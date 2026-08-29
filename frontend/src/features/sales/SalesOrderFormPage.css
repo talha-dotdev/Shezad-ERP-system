@@ -1,0 +1,362 @@
+.sales-order-form-page {
+  max-width: 1040px;
+}
+
+.sales-order-form-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.sales-order-form-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.sales-order-form-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sales-order-form-page__error {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sales-order-form-page__warning {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.sales-order-form-page__form {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow-xs);
+}
+
+.sales-order-form-page__fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sales-order-form-page__fieldset:disabled {
+  opacity: 0.65;
+}
+
+.sales-order-form-page__customer-type {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sales-order-form-page__customer-type-btn {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.sales-order-form-page__customer-type-btn--active {
+  background: var(--primary-soft, rgba(37, 99, 235, 0.1));
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sales-order-form-page__walk-in-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sales-order-form-page__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.sales-order-form-page__grid--charges {
+  grid-template-columns: repeat(4, minmax(120px, 1fr));
+}
+
+.sales-order-form-page__section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 20px 0 10px;
+}
+
+.sales-order-form-page__lines-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+
+.sales-order-form-page__lines-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sales-order-form-page__lines-table th {
+  text-align: left;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.sales-order-form-page__lines-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--surface-border);
+  /* Was vertical-align: middle, which centered each cell relative to the
+     row's tallest cell. Qty/Rate carry extra note text below their input
+     (stock availability, "per unit") that Item/Unit/Discount/Tax don't,
+     so centering made those shorter cells' inputs sit lower than the
+     Qty/Rate inputs above them — the whole row read as staggered instead
+     of one clean line of boxes. Top-aligning keeps every input flush on
+     the same line no matter how much note text trails below any one of
+     them. */
+  vertical-align: top;
+}
+
+/* Defense-in-depth alongside the .stock-note wrap fix below: caps this
+   column's width so no future note/message added inside it can blow the
+   table wider than the viewport again, regardless of whether it
+   remembers to set white-space: normal itself. */
+.sales-order-form-page__qty-cell {
+  max-width: 200px;
+}
+
+.sales-order-form-page__lines-table td .form-input,
+.sales-order-form-page__lines-table td .form-select {
+  min-width: 90px;
+}
+
+.sales-order-form-page__line-total {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sales-order-form-page__remove-line {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.sales-order-form-page__remove-line:hover {
+  color: var(--error);
+  background: var(--error-soft);
+}
+
+.sales-order-form-page__remove-line svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sales-order-form-page__totals {
+  display: flex;
+  justify-content: flex-end;
+  gap: 24px;
+  margin: 16px 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.sales-order-form-page__totals strong {
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.sales-order-form-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--surface-border);
+}
+
+/* Pre-handover fix (Problem 1/2) — live stock-availability preview shown
+   under a line's Qty input.
+
+   FOLLOW-UP FIX: the same white-space: nowrap problem documented below
+   for .cost-basis-note also applied here — the "Insufficient Stock.
+   Available: X · Requested: Y · Shortage: Z" message is long enough that
+   forcing it onto one line blew the Qty column (and therefore the whole
+   items table) far past the viewport, exactly like the cost-basis-note
+   bug. Wrapping normally with a capped width keeps it inside its column
+   instead of dictating the table's width. */
+.sales-order-form-page__stock-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: normal;
+  max-width: 200px;
+}
+
+.sales-order-form-page__stock-note--error {
+  color: var(--color-danger, #dc2626);
+  font-weight: 600;
+}
+
+/* Pre-handover fix — unit-aware pricing (Problem 2). Deliberately a
+   distinct, muted style from the stock-availability note above it — a
+   different kind of information (cost basis, not availability) shown
+   right below it.
+
+   CSS FIX: this line's text ("Inventory cost: Rs X/unit · Total: Rs Y")
+   is long enough that inheriting the stock-note's white-space: nowrap
+   was forcing the whole line-items table wider than the viewport,
+   which — combined with the sidebar's position: fixed layout — pushed
+   the entire page into an unwanted horizontal scroll and made content
+   slide out from under/behind the sidebar as soon as anyone scrolled
+   right even slightly. Wrapping normally here (with a sane max-width so
+   it wraps onto 2 short lines instead of running the full cell width)
+   keeps this note contained within its column instead of dictating the
+   table's width. */
+.sales-order-form-page__cost-basis-note {
+  color: var(--text-tertiary, var(--text-secondary));
+  font-style: italic;
+  white-space: normal;
+  max-width: 220px;
+}
+
+@media (max-width: 640px) {
+  .sales-order-form-page__form {
+    padding: 16px;
+  }
+
+  .sales-order-form-page__grid--charges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Below ~700px the 7-column items table (Item/Unit/Qty/Rate/Discount/Tax/
+   Line Total) can't fit at any usable width even with horizontal scroll —
+   there just isn't room for seven inputs side by side on a phone. Instead
+   of scrolling, each line item becomes its own card with one labeled
+   field per row (label pulled from the td's data-label, same technique
+   already used on the read-only list-page tables) — the standard
+   responsive-table pattern, adapted here for editable inputs instead of
+   plain text. */
+@media (max-width: 700px) {
+  .sales-order-form-page__lines-wrap {
+    overflow-x: visible;
+    border: none;
+  }
+
+  .sales-order-form-page__lines-table {
+    display: block;
+  }
+
+  .sales-order-form-page__lines-table thead {
+    display: none;
+  }
+
+  .sales-order-form-page__lines-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .sales-order-form-page__lines-table tbody tr {
+    position: relative;
+    display: block;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 14px 44px 14px 14px;
+  }
+
+  .sales-order-form-page__lines-table tbody td {
+    display: block;
+    padding: 8px 0;
+    border-bottom: none;
+    max-width: none;
+  }
+
+  .sales-order-form-page__lines-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+  }
+
+  .sales-order-form-page__lines-table tbody td:empty {
+    display: none;
+  }
+
+  /* The delete button has no label and no visible value of its own — it's
+     repositioned into the card's top-right corner (padding above makes
+     room) instead of rendering as its own labeled row. When there's only
+     one line item the button doesn't render at all (see the `{lines.length
+     > 1 && ...}` guard in the JSX), leaving this td genuinely empty, which
+     the :empty rule above already hides. */
+  .sales-order-form-page__remove-cell {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 0;
+    width: auto;
+  }
+
+  .sales-order-form-page__remove-cell::before {
+    content: none;
+  }
+
+  .sales-order-form-page__lines-table tbody td.sales-order-form-page__line-total {
+    font-size: 15px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--surface-border);
+  }
+
+  /* These were capped narrow (200/220px) purely to stop them from
+     dictating a wide table column's width — irrelevant now that each
+     field is its own full-width block, so let them use the card's width
+     instead of wrapping tighter than necessary. */
+  .sales-order-form-page__stock-note,
+  .sales-order-form-page__cost-basis-note {
+    max-width: none;
+  }
+}

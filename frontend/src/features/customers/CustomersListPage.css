@@ -167,13 +167,56 @@
   text-transform: capitalize;
 }
 
-.customers-page__name-link {
-  color: var(--primary);
-  font-weight: 700;
+.customers-page__identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   text-decoration: none;
+  min-width: 0;
 }
 
-.customers-page__name-link:hover {
+.customers-page__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+}
+
+.customers-page__identity-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.customers-page__identity-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.customers-page__name-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.customers-page__identity:hover .customers-page__name-link {
   color: var(--accent);
   text-decoration: underline;
 }
@@ -186,4 +229,112 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ================= Responsive: mobile card transform =================
+   Same CSS-only pattern used on the Stock table (StockPage.css): below
+   640px each row becomes a self-contained card using the data-label
+   attribute now set on every <td>, instead of forcing a 11-column
+   table into horizontal scroll on a phone. */
+@media (max-width: 1024px) {
+  .customers-page__table {
+    font-size: 12.5px;
+  }
+
+  .customers-page__table tbody td,
+  .customers-page__table thead th {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .customers-page__toolbar .search-box {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .customers-page__table-card {
+    padding: 14px;
+  }
+
+  .customers-page__table-wrap {
+    overflow-x: visible;
+    border: none;
+  }
+
+  .customers-page__table {
+    display: block;
+  }
+
+  .customers-page__table thead {
+    display: none;
+  }
+
+  .customers-page__table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .customers-page__table tbody tr {
+    display: block;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 4px 0;
+  }
+
+  .customers-page__table tbody tr:nth-child(even) td,
+  .customers-page__table tbody tr:hover td {
+    background: transparent;
+  }
+
+  .customers-page__table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px dashed var(--surface-border);
+    white-space: normal;
+    text-align: right;
+  }
+
+  .customers-page__table tbody tr td:last-child {
+    border-bottom: none;
+  }
+
+  .customers-page__table tbody td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .customers-page__table tbody td[data-label="Name"] {
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--surface-border);
+  }
+
+  .customers-page__table tbody td[data-label="Name"]::before {
+    display: none;
+  }
+
+  .customers-page__identity {
+    width: 100%;
+  }
+
+  .customers-page__col-actions {
+    text-align: left;
+  }
+
+  .customers-page__row-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
 }

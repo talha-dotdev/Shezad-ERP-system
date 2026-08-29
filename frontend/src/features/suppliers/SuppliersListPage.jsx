@@ -7,6 +7,7 @@ import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import { formatCurrency, formatDate } from "../../utils/formatCurrency.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { useToast } from "../../context/ToastContext.jsx";
 import {
   archiveSupplier,
   blockSupplier,
@@ -26,6 +27,8 @@ const SORT_COLUMNS = [
   { key: "created_at", label: "Added" },
 ];
 
+const NUMERIC_SORT_KEYS = new Set(["current_balance"]);
+
 const STATUS_TABS = [
   { value: "", label: "All" },
   { value: "active", label: "Active" },
@@ -33,9 +36,17 @@ const STATUS_TABS = [
   { value: "blocked", label: "Blocked" },
 ];
 
+const TOAST_SUCCESS_MESSAGE = {
+  archive: (name) => `${name} was archived.`,
+  restore: (name) => `${name} was restored.`,
+  block: (name) => `${name} was blocked.`,
+  unblock: (name) => `${name} was unblocked.`,
+};
+
 export default function SuppliersListPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
+  const { showToast } = useToast();
 
   const canCreate = hasPermission("supplier.create");
   const canUpdate = hasPermission("supplier.update");
@@ -124,18 +135,33 @@ export default function SuppliersListPage() {
   async function handleConfirmAction() {
     if (!pendingAction) return;
     setActionError("");
+
+    // Backend requires a non-empty reason to block a supplier (it's part
+    // of the audit trail — see Supplier.block()/SupplierViewSet.block).
+    // This used to only be enforced server-side while the dialog's
+    // placeholder said "optional but recommended", so clicking Block with
+    // nothing typed always came back as a 400 with no clear indication
+    // why. Now checked here first, with a message that matches reality.
+    if (pendingAction.type === "block" && !blockReason.trim()) {
+      setActionError("A reason is required to block a supplier.");
+      return;
+    }
+
     setIsActing(true);
     try {
       const { type, supplier } = pendingAction;
       if (type === "archive") await archiveSupplier(supplier.id);
       if (type === "restore") await restoreSupplier(supplier.id);
-      if (type === "block") await blockSupplier(supplier.id, blockReason);
+      if (type === "block") await blockSupplier(supplier.id, blockReason.trim());
       if (type === "unblock") await unblockSupplier(supplier.id);
       setPendingAction(null);
       setBlockReason("");
+      showToast(TOAST_SUCCESS_MESSAGE[type](supplier.company_name));
       fetchSuppliers();
     } catch (err) {
-      setActionError(getApiErrorMessage(err, "That action couldn't be completed."));
+      const message = getApiErrorMessage(err, "That action couldn't be completed.");
+      setActionError(message);
+      showToast(message, { variant: "error" });
     } finally {
       setIsActing(false);
     }
@@ -150,6 +176,7 @@ export default function SuppliersListPage() {
   );
 
   function statusBadge(supplier) {
+    if (supplier.is_deleted) return <StatusBadge variant="neutral">Archived</StatusBadge>;
     if (supplier.status === "blocked") return <StatusBadge variant="danger">Blocked</StatusBadge>;
     if (supplier.status === "inactive") return <StatusBadge variant="warning">Inactive</StatusBadge>;
     return <StatusBadge variant="success">Active</StatusBadge>;
@@ -285,6 +312,11 @@ export default function SuppliersListPage() {
                 ? "Try a different search term or clear the filters."
                 : "Add your first supplier to start tracking purchases and balances."}
             </p>
+            {!(search || activeFilterCount > 0) && (
+              <button type="button" className="btn btn--primary empty-state__action" onClick={() => navigate("/suppliers/new")}>
+                Add Supplier
+              </button>
+            )}
           </div>
         )}
 
@@ -295,7 +327,7 @@ export default function SuppliersListPage() {
                 <thead>
                   <tr>
                     {SORT_COLUMNS.map((column) => (
-                      <th key={column.key}>
+                      <th key={column.key} className={NUMERIC_SORT_KEYS.has(column.key) ? "col-numeric" : undefined}>
                         <button type="button" className="suppliers-page__sort-btn" onClick={() => toggleSort(column.key)}>
                           {column.label}
                           <span className="suppliers-page__sort-icon">{sortIndicator(column.key)}</span>
@@ -314,11 +346,14 @@ export default function SuppliersListPage() {
                     <tr key={supplier.id} data-testid="supplier-row">
                       <td data-label="Code">{supplier.supplier_code}</td>
                       <td data-label="Company">
-                        <Link to={`/suppliers/${supplier.id}`} className="suppliers-page__name-link">
-                          {supplier.company_name}
+                        <Link to={`/suppliers/${supplier.id}`} className="suppliers-page__identity">
+                          <span className="suppliers-page__avatar" aria-hidden="true">
+                            {(supplier.company_name || "?").trim().slice(0, 2).toUpperCase()}
+                          </span>
+                          <span className="suppliers-page__name-link">{supplier.company_name}</span>
                         </Link>
                       </td>
-                      <td data-label="Balance">
+                      <td data-label="Balance" className="col-numeric">
                         {canViewFinancials ? formatCurrency(supplier.current_balance) : "\u2014"}
                       </td>
                       <td data-label="Added">{formatDate(supplier.created_at)}</td>
@@ -331,12 +366,21 @@ export default function SuppliersListPage() {
                           <Link to={`/suppliers/${supplier.id}`} className="btn btn--secondary btn--sm">
                             View
                           </Link>
-                          {canUpdate && (
+                          {/*
+                            Edit and Block/Unblock only make sense for an
+                            active-or-inactive supplier — an archived
+                            (soft-deleted) one should only offer View and
+                            Restore until it's brought back. Previously
+                            these rendered unconditionally alongside
+                            Archive/Restore, so an archived row still
+                            showed a working Edit link and Block button.
+                          */}
+                          {canUpdate && !supplier.is_deleted && (
                             <Link to={`/suppliers/${supplier.id}/edit`} className="btn btn--secondary btn--sm">
                               Edit
                             </Link>
                           )}
-                          {canBlock && supplier.status !== "blocked" && (
+                          {canBlock && !supplier.is_deleted && supplier.status !== "blocked" && (
                             <button
                               type="button"
                               className="btn btn--warning btn--sm"
@@ -345,7 +389,7 @@ export default function SuppliersListPage() {
                               Block
                             </button>
                           )}
-                          {canBlock && supplier.status === "blocked" && (
+                          {canBlock && !supplier.is_deleted && supplier.status === "blocked" && (
                             <button
                               type="button"
                               className="btn btn--secondary btn--sm"
@@ -357,7 +401,7 @@ export default function SuppliersListPage() {
                           {canDelete && (
                             <button
                               type="button"
-                              className="btn btn--danger btn--sm"
+                              className={`btn btn--sm ${supplier.is_deleted ? "btn--secondary" : "btn--danger"}`}
                               onClick={() =>
                                 setPendingAction({
                                   type: supplier.is_deleted ? "restore" : "archive",
@@ -390,10 +434,11 @@ export default function SuppliersListPage() {
               <p style={{ marginBottom: "0.6rem" }}>{dialog.message}</p>
               <textarea
                 className="form-textarea"
-                placeholder="Reason for blocking (optional but recommended)"
+                placeholder="Reason for blocking (required)"
                 value={blockReason}
                 onChange={(event) => setBlockReason(event.target.value)}
                 rows={3}
+                autoFocus
               />
               {actionError && <p className="suppliers-page__dialog-error">{actionError}</p>}
             </>

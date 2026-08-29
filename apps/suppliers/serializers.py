@@ -91,7 +91,7 @@ class SupplierListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for supplier list view."""
     category_name = serializers.CharField(source='category.name', read_only=True)
     primary_materials = serializers.SerializerMethodField()
-    created_by_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
+    created_by_name = serializers.CharField(source='created_by.full_name', read_only=True)
     is_blocked = serializers.SerializerMethodField()
     
     class Meta:
@@ -99,18 +99,24 @@ class SupplierListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'supplier_code', 'company_name', 'contact_person',
             'mobile_primary', 'email', 'category', 'category_name',
-            'status', 'is_blocked', 'rating', 'current_balance',
+            'status', 'is_blocked', 'is_deleted', 'rating', 'current_balance',
             'credit_limit', 'city', 'country', 'primary_materials',
             'created_by', 'created_by_name', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by', 'is_deleted']
     
     def get_is_blocked(self, obj):
         return obj.status == 'blocked'
     
     def get_primary_materials(self, obj):
-        # Get materials marked as primary
-        primary_mats = obj.supplier_materials.filter(is_primary=True).select_related('material')
+        # `.filter(...)` on a related manager always issues a fresh query
+        # and ignores any prefetch_related cache — only `.all()` benefits
+        # from it. Since SupplierViewSet.get_queryset() already prefetches
+        # 'supplier_materials' for the list, filtering in Python here
+        # (instead of obj.supplier_materials.filter(is_primary=True))
+        # actually uses that prefetch, turning what was an extra query
+        # per supplier in the list (N+1) into zero extra queries.
+        primary_mats = [sm for sm in obj.supplier_materials.all() if sm.is_primary]
         return [
             {'name': sm.material.name, 'code': sm.material.code}
             for sm in primary_mats[:3]  # Limit to 3
@@ -126,8 +132,8 @@ class SupplierDetailSerializer(serializers.ModelSerializer):
         read_only=True
     )
     documents = SupplierDocumentSerializer(many=True, read_only=True)
-    created_by_name = serializers.CharField(source='created_by.get_full_name', read_only=True)
-    blocked_by_name = serializers.CharField(source='blocked_by.get_full_name', read_only=True)
+    created_by_name = serializers.CharField(source='created_by.full_name', read_only=True)
+    blocked_by_name = serializers.CharField(source='blocked_by.full_name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     business_type_display = serializers.CharField(source='get_business_type_display', read_only=True)
     transport_charge_policy_display = serializers.CharField(
@@ -162,6 +168,7 @@ class SupplierDetailSerializer(serializers.ModelSerializer):
         fields = [
             # Basic Info
             'id', 'supplier_code', 'company_name', 'contact_person',
+            'is_deleted', 'deleted_at', 'is_walk_in',
             'mobile_primary', 'mobile_whatsapp', 'email',
             
             # Tax & Compliance
@@ -205,7 +212,10 @@ class SupplierDetailSerializer(serializers.ModelSerializer):
             'total_purchases', 'total_quantity_kg', 'last_purchase_date',
             'transaction_count',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'created_by']
+        read_only_fields = [
+            'id', 'created_at', 'updated_at', 'created_by',
+            'is_deleted', 'deleted_at', 'is_walk_in',
+        ]
 
 
 class SupplierCreateUpdateSerializer(serializers.ModelSerializer):
@@ -232,6 +242,12 @@ class SupplierCreateUpdateSerializer(serializers.ModelSerializer):
             # has to ask for it and can't collide with another supplier.
             'company_name', 'contact_person',
             'mobile_primary', 'mobile_whatsapp', 'email',
+
+            # True only when created inline from a Purchase's "Walk-in
+            # Supplier" flow — see Supplier.is_walk_in's help_text.
+            # Defaults to False; the normal Supplier create/edit form
+            # never sends this.
+            'is_walk_in',
             
             # Tax & Compliance
             'ntn_number', 'cnic', 'business_type',

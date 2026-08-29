@@ -2,20 +2,34 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getApiErrorMessage } from "../../utils/apiError.js";
+import useCompanyBranding from "../../hooks/useCompanyBranding.js";
 import "./LoginPage.css";
+import AuthBrandPanel from "./AuthBrandPanel.jsx";
+
+/** Local Pakistani mobile format check — 11 digits, starting with 0
+ * (separators optional), e.g. "03001234567" or "0300-1234567". */
+function looksLikePhone(value) {
+  return /^0\d{10}$/.test(value.replace(/\D/g, "")) && !value.includes("@");
+}
+
+/** A minimal, non-authoritative shape check — real validation of whether
+ * the identifier actually matches an account happens entirely
+ * server-side (LoginView); this is just enough to give a helpful inline
+ * error before submitting. */
+function looksLikeEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
 
 /** Formats digits-only input as "03XX-XXXXXXX" while typing, without ever
  * fighting the caret by reformatting on every keystroke from scratch —
- * it only ever inserts the separator, never removes digits the person typed. */
-function formatPhoneAsTyped(value) {
+ * it only ever inserts the separator, never removes digits the person
+ * typed. Left alone (returned unchanged) once the person is clearly
+ * typing an email address instead. */
+function formatIdentifierAsTyped(value) {
+  if (value.includes("@") || /[a-zA-Z]/.test(value)) return value;
   const digits = value.replace(/\D/g, "").slice(0, 11);
   if (digits.length <= 4) return digits;
   return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-}
-
-/** Local Pakistani mobile format: 03XX-XXXXXXX (11 digits, starts with 0). */
-function isValidPhone(value) {
-  return /^0\d{3}-?\d{7}$/.test(value);
 }
 
 /**
@@ -26,9 +40,15 @@ function isValidPhone(value) {
  * friendlier loading/error presentation. No markup class names that
  * already existed were renamed, so the existing CSS still applies;
  * additions live alongside it in LoginPage.css.
+ *
+ * Security update — one unified field now accepts EITHER the account's
+ * phone number OR its email address (see LoginView on the backend,
+ * which resolves either to the matching account); there is no separate
+ * "log in with email" page or toggle, per the SECURITY doc's "Keep one
+ * unified login field" requirement.
  */
 export default function LoginPage() {
-  const [phone, setPhone] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -39,6 +59,8 @@ export default function LoginPage() {
 
   const { login, sessionMessage, clearSessionMessage } = useAuth();
   const navigate = useNavigate();
+  const { logo_url: logoUrl } = useCompanyBranding();
+  const [logoFailed, setLogoFailed] = useState(false);
 
   // A session-expired redirect (Phase 1) surfaces its message here once,
   // then clears itself so it doesn't linger after the person deals with it.
@@ -49,9 +71,9 @@ export default function LoginPage() {
     }
   }, [sessionMessage, clearSessionMessage]);
 
-  function handlePhoneChange(event) {
-    setPhone(formatPhoneAsTyped(event.target.value));
-    if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+  function handleIdentifierChange(event) {
+    setIdentifier(formatIdentifierAsTyped(event.target.value));
+    if (fieldErrors.identifier) setFieldErrors((prev) => ({ ...prev, identifier: undefined }));
   }
 
   function handlePasswordKeyEvent(event) {
@@ -62,10 +84,11 @@ export default function LoginPage() {
 
   function validate() {
     const errors = {};
-    if (!phone.trim()) {
-      errors.phone = "Phone number is required.";
-    } else if (!isValidPhone(phone.trim())) {
-      errors.phone = "Enter an 11-digit phone number, e.g. 0300-1234567.";
+    const trimmed = identifier.trim();
+    if (!trimmed) {
+      errors.identifier = "Phone number or email is required.";
+    } else if (!looksLikePhone(trimmed) && !looksLikeEmail(trimmed)) {
+      errors.identifier = "Enter a valid phone number (0300-1234567) or email address.";
     }
     if (!password) {
       errors.password = "Password is required.";
@@ -82,9 +105,13 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-     const cleanPhone = phone.replace(/\D/g, "");
+      const trimmed = identifier.trim();
+      // Phone numbers still travel to the backend as digits-only (the
+      // display formatting with the "-" separator is purely cosmetic);
+      // an email address is sent exactly as typed.
+      const cleanIdentifier = looksLikePhone(trimmed) ? trimmed.replace(/\D/g, "") : trimmed;
 
-const result = await login(cleanPhone, password, rememberMe);
+      const result = await login(cleanIdentifier, password, rememberMe);
       if (result?.requiresTwoFactor) {
         navigate("/verify-2fa", {
           replace: true,
@@ -110,12 +137,21 @@ const result = await login(cleanPhone, password, rememberMe);
 
   return (
     <div className="login-screen">
+      <div className="login-shell">
+        <AuthBrandPanel />
+
       <div className="login-card">
         <div className="login-card__gauge" aria-hidden="true" />
 
         <div className="login-card__body">
           <div className="login-card__brand">
-            <span className="login-card__brand-mark">SE</span>
+            {logoUrl && !logoFailed ? (
+              <span className="login-card__brand-mark login-card__brand-mark--logo">
+                <img src={logoUrl} alt="Company logo" onError={() => setLogoFailed(true)} />
+              </span>
+            ) : (
+              <span className="login-card__brand-mark">SE</span>
+            )}
             <div>
               <p className="login-card__brand-name">Shezad Enterprise</p>
               <p className="login-card__brand-tagline">Iron &amp; Metal Recycling ERP</p>
@@ -125,29 +161,29 @@ const result = await login(cleanPhone, password, rememberMe);
           <form className="login-form" onSubmit={handleSubmit} noValidate>
             <h1 className="login-form__title">Sign in</h1>
 
-            <label className="login-form__label" htmlFor="phone">
-              Phone number
+            <label className="login-form__label" htmlFor="identifier">
+              Email or phone number
             </label>
             <input
-              id="phone"
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="0300-1234567"
+              id="identifier"
+              name="identifier"
+              type="text"
+              inputMode="text"
+              autoComplete="username"
+              placeholder="0300-1234567 or you@example.com"
               className={`login-form__input login-form__input--mono${
-                fieldErrors.phone ? " login-form__input--invalid" : ""
+                fieldErrors.identifier ? " login-form__input--invalid" : ""
               }`}
-              value={phone}
-              onChange={handlePhoneChange}
-              aria-invalid={Boolean(fieldErrors.phone)}
-              aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+              value={identifier}
+              onChange={handleIdentifierChange}
+              aria-invalid={Boolean(fieldErrors.identifier)}
+              aria-describedby={fieldErrors.identifier ? "identifier-error" : undefined}
               required
               disabled={isSubmitting}
             />
-            {fieldErrors.phone && (
-              <p id="phone-error" className="login-form__field-error">
-                {fieldErrors.phone}
+            {fieldErrors.identifier && (
+              <p id="identifier-error" className="login-form__field-error">
+                {fieldErrors.identifier}
               </p>
             )}
 
@@ -231,6 +267,7 @@ const result = await login(cleanPhone, password, rememberMe);
             </button>
           </form>
         </div>
+      </div>
       </div>
     </div>
   );

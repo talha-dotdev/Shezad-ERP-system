@@ -1,0 +1,247 @@
+.item-detail-page {
+  max-width: 1200px;
+}
+
+.item-detail-page__loading,
+.item-detail-page__error {
+  padding: 24px;
+  color: var(--text-secondary);
+}
+
+.item-detail-page__error {
+  color: var(--error);
+  background: var(--error-soft);
+  border-radius: var(--radius-sm);
+  margin-bottom: 16px;
+}
+
+.item-detail-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.item-detail-page__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.item-detail-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.item-detail-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono, monospace);
+}
+
+.item-detail-page__header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.item-detail-page__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 900px) {
+  .item-detail-page__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.item-detail-page__card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.item-detail-page__card--wide {
+  margin-bottom: 16px;
+}
+
+.item-detail-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.item-detail-page__card-title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.item-detail-page__card-header .item-detail-page__card-title {
+  margin-bottom: 0;
+}
+
+.item-detail-page__fact-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-detail-page__fact-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.item-detail-page__fact-list dt {
+  color: var(--text-secondary);
+}
+
+.item-detail-page__fact-list dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: right;
+}
+
+.item-detail-page__table-wrap {
+  overflow-x: auto;
+}
+
+.item-detail-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.item-detail-page__table th {
+  text-align: left;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.item-detail-page__table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+}
+
+.item-detail-page__qty--positive {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.item-detail-page__qty--negative {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.item-detail-page__section-link {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.item-detail-page__section-link:hover {
+  text-decoration: underline;
+}
+
+/* ================= Add-warehouse form (inside ConfirmDialog) ================= */
+.item-detail-page__add-warehouse-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.item-detail-page__add-warehouse-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.item-detail-page__add-warehouse-form select {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+}
+
+.item-detail-page__hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.item-detail-page__field-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--error);
+  background: var(--error-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+/* ================= Mobile: stack table cells like other list pages ================= */
+@media (max-width: 720px) {
+  .item-detail-page__table thead {
+    display: none;
+  }
+
+  .item-detail-page__table,
+  .item-detail-page__table tbody,
+  .item-detail-page__table tr,
+  .item-detail-page__table td {
+    display: block;
+    width: 100%;
+  }
+
+  .item-detail-page__table tr {
+    border-bottom: 1px solid var(--surface-border);
+    padding: 8px 0;
+  }
+
+  .item-detail-page__table td {
+    border-bottom: none;
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+
+  .item-detail-page__table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-right: 12px;
+  }
+}

@@ -3,13 +3,17 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (
     BackupCodesRegenerateView,
+    ChangePasswordView,
     CustomTokenRefreshView,
     ForgotPasswordView,
     LoginHistoryListView,
     LoginView,
     LogoutView,
     MeView,
+    OwnerActionRequestView,
+    OwnerActionVerifyView,
     PasswordResetConfirmView,
+    PasswordResetVerifyOTPView,
     PermissionViewSet,
     ReAuthMethodsView,
     ReAuthSendCodeView,
@@ -46,8 +50,16 @@ urlpatterns = [
     path("login/refresh/", CustomTokenRefreshView.as_view(), name="login-refresh"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),
-    # --- Phase 3: Forgot Password --------------------------------------------
+    # --- My Profile: self-service password change (distinct from the
+    # signed-out Forgot Password flow just below) ---------------------------
+    path("change-password/", ChangePasswordView.as_view(), name="change-password"),
+    # --- Phase 3: Forgot Password (OTP, rebuilt) ------------------------------
     path("password/reset/", ForgotPasswordView.as_view(), name="password-reset"),
+    path(
+        "password/reset/verify/",
+        PasswordResetVerifyOTPView.as_view(),
+        name="password-reset-verify",
+    ),
     path(
         "password/reset/confirm/",
         PasswordResetConfirmView.as_view(),
@@ -75,6 +87,10 @@ urlpatterns = [
     path("reauth/methods/", ReAuthMethodsView.as_view(), name="reauth-methods"),
     path("reauth/send-code/", ReAuthSendCodeView.as_view(), name="reauth-send-code"),
     path("reauth/verify/", ReAuthVerifyView.as_view(), name="reauth-verify"),
+    # -------------------------------------------------------------------------
+    # --- Phase 9: Owner-Verified Sensitive Actions -----------------------------
+    path("owner-otp/request/", OwnerActionRequestView.as_view(), name="owner-otp-request"),
+    path("owner-otp/verify/", OwnerActionVerifyView.as_view(), name="owner-otp-verify"),
     # -------------------------------------------------------------------------
     # --- Phase 7: Session Management -------------------------------------------
     path("sessions/", SessionListView.as_view(), name="sessions-list"),

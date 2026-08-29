@@ -1,0 +1,203 @@
+.item-form-page {
+  max-width: 900px;
+}
+
+.item-form-page__loading {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.item-form-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.item-form-page__code-badge {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.item-form-page__section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 28px 0 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.item-form-page__section-badge {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--warning);
+  background: var(--warning-soft);
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.item-form-page__card > .item-form-page__section-title:first-of-type {
+  margin-top: 0;
+}
+
+.item-form-page__breadcrumb {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.item-form-page__breadcrumb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.item-form-page__breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.item-form-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.item-form-page__card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow-xs);
+}
+
+.item-form-page__form-error {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.item-form-page__financials-hidden {
+  margin: 22px 0 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px dashed var(--surface-border);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.item-form-page__financials-hidden code {
+  font-family: var(--font-mono);
+  background: var(--surface-border);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.item-form-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--surface-border);
+}
+
+.item-form-page__add-category-toggle {
+  float: right;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.item-form-page__add-category-toggle:hover {
+  text-decoration: underline;
+}
+
+.item-form-page__add-category-toggle:disabled {
+  color: var(--text-secondary);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.item-form-page__add-category {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed var(--surface-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt, var(--primary-soft));
+}
+
+.item-form-page__add-category .form-input {
+  flex: 1 1 160px;
+}
+
+@media (max-width: 640px) {
+  .item-form-page__card {
+    padding: 16px;
+  }
+
+  .item-form-page__actions {
+    flex-direction: column-reverse;
+  }
+
+  .item-form-page__actions .btn {
+    width: 100%;
+  }
+}
+
+/* ================= Item-specific additions ================= */
+.item-form-page__checkbox-field {
+  justify-content: flex-end;
+}
+
+.item-form-page__checkbox-field .form-field__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  margin-bottom: 0;
+}
+
+.item-form-page__checkbox-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.item-form-page__section-hint {
+  margin: -6px 0 14px;
+}

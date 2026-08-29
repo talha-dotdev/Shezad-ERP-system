@@ -3,11 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/logo.png" />
     <title>Shezad Enterprise ERP</title>
     <script>
-      // Set the theme attribute before first paint so there is no flash of
-      // the wrong theme while React boots. Purely a UI concern — reads the
-      // same localStorage key and fallback logic as ThemeContext.
+      // Set theme/accent/density attributes before first paint so there is
+      // no flash of the wrong appearance while React boots. Purely a UI
+      // concern — reads the same localStorage keys and fallback logic as
+      // ThemeContext.
       (function () {
         try {
           var STORAGE_KEY = "shezad-erp-theme";
@@ -19,8 +21,25 @@
               ? "dark"
               : "light";
           document.documentElement.setAttribute("data-theme", theme);
+
+          var ACCENT_KEY = "shezad-erp-accent";
+          var VALID_ACCENTS = ["emerald", "sky", "amber", "violet"];
+          var storedAccent = localStorage.getItem(ACCENT_KEY);
+          document.documentElement.setAttribute(
+            "data-accent",
+            VALID_ACCENTS.indexOf(storedAccent) !== -1 ? storedAccent : "emerald"
+          );
+
+          var DENSITY_KEY = "shezad-erp-density";
+          var storedDensity = localStorage.getItem(DENSITY_KEY);
+          document.documentElement.setAttribute(
+            "data-density",
+            storedDensity === "compact" ? "compact" : "comfortable"
+          );
         } catch (e) {
           document.documentElement.setAttribute("data-theme", "light");
+          document.documentElement.setAttribute("data-accent", "emerald");
+          document.documentElement.setAttribute("data-density", "comfortable");
         }
       })();
     </script>

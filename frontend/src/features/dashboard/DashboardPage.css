@@ -2,6 +2,41 @@
   max-width: 1440px;
 }
 
+.dashboard-page__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md, 10px);
+  background: var(--danger-surface, #fdecea);
+  color: var(--danger, #b3261e);
+  font-size: 13px;
+}
+
+.dashboard-page__error button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dashboard-page__skeleton-tile {
+  height: 96px;
+  border-radius: var(--radius-lg, 12px);
+  background: linear-gradient(90deg, var(--surface-alt) 25%, var(--surface) 37%, var(--surface-alt) 63%);
+  background-size: 400% 100%;
+  animation: dashboard-skeleton-shimmer 1.4s ease infinite;
+}
+
+@keyframes dashboard-skeleton-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
 /* Shared section heading style, used by every dashboard section component
    (QuickActions, ChartsSection, InventorySummary, etc.) so headings stay
    visually consistent without each component redefining its own h2 style. */
@@ -12,6 +47,33 @@
   font-size: 15px;
   color: var(--text-primary);
   letter-spacing: -0.005em;
+}
+
+/* Section header + "view more" link row, used by InventorySummary (and
+   any future section that links out to its full module page) instead
+   of a bare <h2>. */
+.dashboard-section__title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dashboard-section__title-row .dashboard-section__title {
+  margin-bottom: 0;
+}
+
+.dashboard-section__link {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dashboard-section__link:hover {
+  text-decoration: underline;
 }
 
 .dashboard-page__bottom-grid {

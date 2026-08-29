@@ -20,12 +20,28 @@ endpoints (RoleViewSet / RolePermissionViewSet in views.py). This module
 only defines sane, SRS-aligned starting points.
 
 Permission codes referenced below that don't exist yet in the global
-Permission catalog (e.g. a future Sales/Khata module's codes) are simply
-skipped — seed_default_roles() never invents new Permission rows itself,
-it only wires up RolePermission links for codes some other migration has
-already registered (apps.customers' 0002_seed_permissions, and the
-`user.manage` / `role.manage` / `session.*` / `security.*` codes seeded by
-this app's own migration below).
+Permission catalog are simply skipped — seed_default_roles() never
+invents new Permission rows itself, it only wires up RolePermission
+links for codes some other migration has already registered
+(apps.customers' 0002_seed_permissions, apps.sales' 0002_seed_permissions,
+apps.purchases' 0002_seed_permissions, apps.khata's 0002_seed_permissions,
+and the `user.manage` / `role.manage` / `session.*` / `security.*` codes
+seeded by this app's own migration below).
+
+NOTE — Sales + Purchases integration: apps.sales and apps.purchases were
+each independently developed with their own copy of this file, both built
+on top of the same Customers/Suppliers/Inventory-only base. This merged
+version unions both modules' additions (sale.* and purchase.*) into each
+role's permission list. It also includes apps.employees' permission
+codes (employee.*, attendance.*, employee.salary.*) — these were
+previously missing entirely (the codes existed in the Permission
+catalog via apps.employees' own migrations, but no role was ever
+granted them, so no default role could use the Employees module at
+all). apps/khata/migrations/0003_backfill_role_permissions.py and
+apps/employees/migrations/0005_backfill_role_permissions.py both re-run
+seed_default_roles() for every existing Organization so this fix (and
+the khata.* / employee.salary.* additions) reach orgs that were created
+before these codes existed, not just new ones.
 """
 
 OWNER = "Owner"
@@ -75,6 +91,64 @@ DEFAULT_ROLE_PERMISSIONS = {
         "supplier.block",
         "supplier.modify_financials",
         "supplier.verify_document",
+        "inventory.view",
+        "inventory.create",
+        "inventory.update",
+        "inventory.delete",
+        "inventory.adjust",
+        "inventory.transfer",
+        "inventory.manage",
+        "sale.view",
+        "sale.create",
+        "sale.update",
+        "sale.delete",
+        "sale.confirm",
+        "sale.deliver",
+        "sale.return",
+        "sale.payment",
+        "sale.cancel",
+        "purchase.view",
+        "purchase.create",
+        "purchase.update",
+        "purchase.delete",
+        "purchase.receive",
+        "purchase.return",
+        "purchase.return_approve",
+        "purchase.payment",
+        "purchase.print",
+        "khata.view",
+        "khata.payment",
+        "khata.adjust",
+        "khata.loan.create",
+        "khata.loan.repay",
+        "khata.loan.update",
+        "khata.statement",
+        "khata.delete",
+        # apps.employees was previously missing from this file entirely
+        # (see this module's docstring) — its own migration already
+        # seeds these codes, they just weren't wired to any role, which
+        # meant no default role could use the Employees module at all.
+        # Adding the full set here alongside khata.* since Employee
+        # Salary/Khata now depends on it being usable.
+        "employee.view",
+        "employee.create",
+        "employee.update",
+        "employee.delete",
+        "attendance.view",
+        "attendance.create",
+        "attendance.update",
+        "attendance.delete",
+        "employee.salary.view",
+        "employee.salary.create",
+        "employee.salary.update",
+        "employee.salary.advance",
+        "employee.salary.adjust",
+        "employee.salary.receipt",
+        # apps.reports (Reports module) — Owner sees every report,
+        # including the sensitive employee/financial ones (Section 17).
+        "reports.view",
+        "reports.financial.view",
+        "reports.employee.view",
     ],
     MANAGER: [
         # Day-to-day operational control, but not user/role administration
@@ -93,18 +167,87 @@ DEFAULT_ROLE_PERMISSIONS = {
         "supplier.block",
         "supplier.modify_financials",
         "supplier.verify_document",
+        "inventory.view",
+        "inventory.create",
+        "inventory.update",
+        "inventory.delete",
+        "inventory.adjust",
+        "inventory.transfer",
+        "inventory.manage",
+        "sale.view",
+        "sale.create",
+        "sale.update",
+        "sale.delete",
+        "sale.confirm",
+        "sale.deliver",
+        "sale.return",
+        "sale.payment",
+        "sale.cancel",
+        "purchase.view",
+        "purchase.create",
+        "purchase.update",
+        "purchase.delete",
+        "purchase.receive",
+        "purchase.return",
+        "purchase.return_approve",
+        "purchase.payment",
+        "purchase.print",
+        "khata.view",
+        "khata.payment",
+        "khata.adjust",
+        "khata.loan.create",
+        "khata.loan.repay",
+        "khata.loan.update",
+        "khata.statement",
+        "employee.view",
+        "employee.create",
+        "employee.update",
+        "employee.delete",
+        "attendance.view",
+        "attendance.create",
+        "attendance.update",
+        "attendance.delete",
+        "employee.salary.view",
+        "employee.salary.create",
+        "employee.salary.update",
+        "employee.salary.advance",
+        "employee.salary.adjust",
+        "employee.salary.receipt",
+        # apps.reports — Manager gets full operational + sensitive
+        # report access, same breadth as its underlying khata.*/
+        # employee.salary.* grants above.
+        "reports.view",
+        "reports.financial.view",
+        "reports.employee.view",
     ],
     CASHIER: [
+        # Front-desk: records sales and takes payment, but doesn't
+        # confirm/deliver/return or touch other parties' financials.
+        # (Purchases module grants no purchase.* codes to Cashier.)
         "session.manage_own",
         "customer.view",
         "customer.create",
         "supplier.view",
+        "inventory.view",
+        "sale.view",
+        "sale.create",
+        "sale.payment",
+        "khata.view",
+        "khata.payment",
     ],
     SALESMAN: [
+        # Creates and fulfils sales, but confirming/cancelling/payment
+        # recording stays with Manager/Cashier/Accountant.
+        # (Purchases module grants no purchase.* codes to Salesman.)
         "session.manage_own",
         "customer.view",
         "customer.create",
         "supplier.view",
+        "inventory.view",
+        "sale.view",
+        "sale.create",
+        "sale.update",
+        "sale.deliver",
     ],
     ACCOUNTANT: [
         # Financial visibility (ledger/reports codes will slot in here as
@@ -114,6 +257,29 @@ DEFAULT_ROLE_PERMISSIONS = {
         "security.audit_log.view",
         "customer.view",
         "supplier.view",
+        "inventory.view",
+        "sale.view",
+        "sale.payment",
+        "purchase.view",
+        "purchase.payment",
+        "purchase.print",
+        "khata.view",
+        "khata.payment",
+        "khata.adjust",
+        "khata.statement",
+        "employee.view",
+        "attendance.view",
+        "employee.salary.view",
+        "employee.salary.create",
+        "employee.salary.advance",
+        "employee.salary.adjust",
+        "employee.salary.receipt",
+        # apps.reports — Accountant already sees khata.*/employee.salary.*
+        # data directly, so the equivalent report views are consistent,
+        # not an escalation.
+        "reports.view",
+        "reports.financial.view",
+        "reports.employee.view",
     ],
     AUDITOR: [
         # Read-only across the board, plus explicit audit-log access —
@@ -122,6 +288,20 @@ DEFAULT_ROLE_PERMISSIONS = {
         "security.audit_log.view",
         "customer.view",
         "supplier.view",
+        "inventory.view",
+        "sale.view",
+        "purchase.view",
+        "khata.view",
+        "khata.statement",
+        "employee.view",
+        "attendance.view",
+        "employee.salary.view",
+        "employee.salary.receipt",
+        # apps.reports — Auditor is read-only across the board by design
+        # (SRS Section 5); reports are exactly what an auditor needs.
+        "reports.view",
+        "reports.financial.view",
+        "reports.employee.view",
     ],
 }
 

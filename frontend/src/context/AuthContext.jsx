@@ -36,8 +36,8 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
-  const login = useCallback(async (phone, password, rememberMe = false) => {
-    const data = await loginRequest(phone, password, rememberMe);
+  const login = useCallback(async (identifier, password, rememberMe = false) => {
+    const data = await loginRequest(identifier, password, rememberMe);
     if (data.requiresTwoFactor) {
       // Credentials were correct, but a 2FA challenge is still
       // outstanding — caller (LoginPage) is expected to navigate to the
@@ -106,6 +106,18 @@ export function AuthProvider({ children }) {
     [user]
   );
 
+  /**
+   * My Profile — usersService.updateMyProfile/updateMyAvatar already
+   * persist the updated user object to storage (tokenStorage.setUser)
+   * so a page refresh picks it up, but that alone doesn't touch this
+   * context's own `user` state, which is what the header/sidebar/user
+   * menu actually render. ProfilePage calls this right after a
+   * successful save so those update immediately, without a full reload.
+   */
+  const refreshUserFromStorage = useCallback(() => {
+    setUser(getUser());
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -119,6 +131,7 @@ export function AuthProvider({ children }) {
         clearSessionMessage,
         hasPermission,
         hasRole,
+        refreshUserFromStorage,
       }}
     >
       {children}

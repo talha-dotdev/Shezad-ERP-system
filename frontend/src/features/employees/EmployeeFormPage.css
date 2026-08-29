@@ -1,0 +1,148 @@
+.employee-form-page {
+  max-width: 860px;
+}
+
+.employee-form-page__loading {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.employee-form-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.employee-form-page__code-badge {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+.employee-form-page__section-title {
+  margin: 28px 0 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.employee-form-page__card > .employee-form-page__section-title:first-of-type {
+  margin-top: 0;
+}
+
+.employee-form-page__breadcrumb {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.employee-form-page__breadcrumb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.employee-form-page__breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.employee-form-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.employee-form-page__card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow-xs);
+}
+
+.employee-form-page__form-error {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.employee-form-page__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--surface-border);
+}
+
+.employee-form-page__add-lookup-toggle {
+  margin-left: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.employee-form-page__add-lookup-toggle:hover {
+  text-decoration: underline;
+}
+
+.employee-form-page__add-lookup {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.employee-form-page__add-lookup .form-input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.employee-form-page__photo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.employee-form-page__photo-preview,
+.employee-form-page__photo-fallback {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-pill);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.employee-form-page__photo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 16px;
+}

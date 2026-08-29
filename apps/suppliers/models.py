@@ -1,6 +1,4 @@
 from django.db import models, transaction
-from django.db.models import IntegerField
-from django.db.models.functions import Cast, Substr
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import UUIDModel, TimeStampedModel, OrganizationScopedModel, SoftDeleteModel
@@ -12,27 +10,38 @@ def _next_supplier_code(organization_id):
     """
     Next sequential supplier_code for an organization, e.g. "SUP-0001".
 
-    Mirrors apps.customers.models._next_customer_code exactly (same
-    select_for_update-inside-atomic-transaction approach, same reasoning
-    for ordering by the cast numeric suffix rather than the raw string).
+    Mirrors apps.customers.models._next_customer_code (same
+    select_for_update-inside-atomic-transaction approach), with one
+    deliberate difference: the numeric-suffix filtering happens in
+    Python, not via a DB-level Cast(Substr(...), IntegerField()).
+
+    Why: supplier_code used to be a manually-typed field (see below),
+    so some existing rows don't match the "SUP-<digits>" pattern this
+    function generates — e.g. a manually-entered "SUP-2026-002". A
+    DB-level Cast on that row's suffix ("2026-002") raises
+    InvalidTextRepresentation and crashes the query outright, which
+    means EVERY future supplier creation would 500 until that one
+    legacy row was manually fixed. Filtering in Python instead means a
+    malformed legacy code is just skipped when computing the next
+    number, not a standing landmine for every subsequent insert.
+
     Added because Supplier.supplier_code was previously a required,
-    manually-typed field on SupplierCreateUpdateSerializer — unlike every
-    other coded entity in this project (Customer), which auto-generates
-    its code server-side. That inconsistency is what the previous
-    Supplier form was hitting: no code = required-field validation error
-    with no field in the UI to satisfy it.
+    manually-typed field on SupplierCreateUpdateSerializer — unlike
+    every other coded entity in this project (Customer), which
+    auto-generates its code server-side. That inconsistency is what
+    the previous Supplier form was hitting: no code = required-field
+    validation error with no field in the UI to satisfy it.
     """
-    last_number = (
+    prefix_len = len(SUPPLIER_CODE_PREFIX)
+    existing_codes = (
         Supplier.objects.select_for_update()
         .filter(organization_id=organization_id, supplier_code__startswith=SUPPLIER_CODE_PREFIX)
-        .annotate(
-            code_number=Cast(Substr("supplier_code", len(SUPPLIER_CODE_PREFIX) + 1), IntegerField())
-        )
-        .order_by("-code_number")
-        .values_list("code_number", flat=True)
-        .first()
+        .values_list("supplier_code", flat=True)
     )
-    next_number = (last_number or 0) + 1
+    numbers = [
+        int(suffix) for suffix in (code[prefix_len:] for code in existing_codes) if suffix.isdigit()
+    ]
+    next_number = (max(numbers) if numbers else 0) + 1
     return f"{SUPPLIER_CODE_PREFIX}{next_number:04d}"
 
 
@@ -227,6 +236,20 @@ class Supplier(UUIDModel, TimeStampedModel, OrganizationScopedModel, SoftDeleteM
         ],
         default='active',
         help_text=_("Blocked suppliers cannot create new purchase orders")
+    )
+    is_walk_in = models.BooleanField(
+        default=False,
+        help_text=_(
+            "True for a one-off/walk-in supplier created inline from a "
+            "Purchase (someone who shows up once or twice to sell goods, "
+            "not an ongoing supplier relationship). Still a real Supplier "
+            "row underneath — apps.purchases depends on a Supplier record "
+            "for payable/balance tracking, receipts, and returns — but "
+            "SupplierViewSet's list action excludes these from the main "
+            "Suppliers directory so they don't clutter it. Retrieving one "
+            "by ID (e.g. from a Purchase's detail page) still works "
+            "normally; only the list view filters them out."
+        ),
     )
     
     # === Blocking Information ===

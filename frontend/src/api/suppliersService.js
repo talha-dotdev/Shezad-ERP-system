@@ -132,10 +132,39 @@ export async function listSupplierDocuments(supplierId) {
   return response.data;
 }
 
-/** payload must be a FormData instance (file upload). */
+/**
+ * payload must be a FormData instance (file upload).
+ *
+ * Why the header is set to `undefined` here (not omitted, and not set to
+ * a literal "multipart/form-data" string):
+ *
+ * axiosClient's instance defaults hard-code "Content-Type: application/json"
+ * (see axiosClient.js) for every request. Axios's transformRequest checks
+ * the *effective* Content-Type header before deciding how to serialize a
+ * FormData body:
+ *   - If it still resolves to "application/json" (i.e. this call doesn't
+ *     override it), axios actually JSON.stringifies the FormData into a
+ *     plain object and sends that as the body — the uploaded File is lost
+ *     entirely and the request goes out as application/json, not
+ *     multipart. This is what was silently breaking uploads: it's not
+ *     just a bad boundary, the file never leaves the browser in a form
+ *     Django can read at all.
+ *   - The previous code instead hard-set the header to the literal string
+ *     "multipart/form-data" (no boundary parameter). That avoids the
+ *     JSON-stringify path, but Django's multipart parser requires the
+ *     boundary that only the browser/XHR can generate at send time from
+ *     the real FormData body, so request.FILES still ended up empty.
+ *
+ * Explicitly setting the header to `undefined` removes axiosClient's
+ * forced application/json default for this one request. With no
+ * Content-Type header at all, axios detects the FormData body and lets
+ * the browser set "Content-Type: multipart/form-data; boundary=..."
+ * itself when the request is actually sent — the only way to get a
+ * boundary Django can parse.
+ */
 export async function uploadSupplierDocument(payload) {
   const response = await axiosClient.post(SUPPLIER_DOCUMENTS_BASE, payload, {
-    headers: { "Content-Type": "multipart/form-data" },
+    headers: { "Content-Type": undefined },
   });
   return response.data;
 }

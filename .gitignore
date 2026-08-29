@@ -65,3 +65,9 @@ htmlcov/
 *.tar.xz
 *.tar.zst
 ```
+# Database backups / local databases
+*.dump
+*.sqlite3
+
+# Local uploaded media
+media/

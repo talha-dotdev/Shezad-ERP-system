@@ -1,0 +1,238 @@
+.employee-khata-page {
+  max-width: 1200px;
+}
+
+.employee-khata-page__loading {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.employee-khata-page__breadcrumb {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.employee-khata-page__breadcrumb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.employee-khata-page__breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.employee-khata-page__error {
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.employee-khata-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.employee-khata-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.employee-khata-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.employee-khata-page__actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.employee-khata-page__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.employee-khata-page__summary-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.employee-khata-page__summary-label {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.employee-khata-page__summary-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.employee-khata-page__summary-value--negative {
+  color: var(--error);
+}
+
+.employee-khata-page__card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-xs);
+  margin-bottom: 18px;
+}
+
+.employee-khata-page__card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.employee-khata-page__filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.employee-khata-page__filter {
+  width: auto;
+  min-width: 140px;
+}
+
+.employee-khata-page__empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.employee-khata-page__advances {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.employee-khata-page__advance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  font-size: 13px;
+}
+
+.employee-khata-page__advance-amount {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.employee-khata-page__advance-date,
+.employee-khata-page__advance-remaining {
+  color: var(--text-secondary);
+}
+
+.employee-khata-page__table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+}
+
+.employee-khata-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.employee-khata-page__table thead th {
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.employee-khata-page__table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  vertical-align: top;
+}
+
+.employee-khata-page__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.employee-khata-page__row--cancelled td {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.employee-khata-page__amount {
+  font-family: var(--font-display);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.employee-khata-page__amount--debit {
+  color: var(--error);
+}
+
+.employee-khata-page__amount--credit {
+  color: var(--accent);
+}
+
+.employee-khata-page__period,
+.employee-khata-page__notes {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: normal;
+  max-width: 220px;
+}
+
+.employee-khata-page__col-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.employee-khata-page__row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

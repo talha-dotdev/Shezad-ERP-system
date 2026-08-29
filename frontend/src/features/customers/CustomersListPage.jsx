@@ -7,6 +7,7 @@ import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import { formatCurrency, formatDate } from "../../utils/formatCurrency.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import { archiveCustomer, listCustomers, restoreCustomer } from "../../api/customersService.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import "./CustomersListPage.css";
 
 const PAGE_SIZE = 20;
@@ -21,6 +22,8 @@ const SORT_COLUMNS = [
   { key: "created_at", label: "Added" },
 ];
 
+const NUMERIC_SORT_KEYS = new Set(["credit_limit", "opening_balance"]);
+
 const CATEGORY_OPTIONS = [
   { value: "retail", label: "Retail" },
   { value: "wholesale", label: "Wholesale" },
@@ -32,6 +35,7 @@ const CATEGORY_OPTIONS = [
 
 export default function CustomersListPage() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [search, setSearch] = useState("");
   const [customerType, setCustomerType] = useState("");
@@ -98,13 +102,17 @@ export default function CustomersListPage() {
     try {
       if (pendingArchive.is_deleted) {
         await restoreCustomer(pendingArchive.id);
+        showToast(`${pendingArchive.name} restored.`);
       } else {
         await archiveCustomer(pendingArchive.id);
+        showToast(`${pendingArchive.name} archived.`);
       }
       setPendingArchive(null);
       fetchCustomers();
     } catch (err) {
-      setActionError(getApiErrorMessage(err, "That action couldn't be completed."));
+      const message = getApiErrorMessage(err, "That action couldn't be completed.");
+      setActionError(message);
+      showToast(message, { variant: "error" });
     }
   }
 
@@ -200,6 +208,11 @@ export default function CustomersListPage() {
                 ? "Try a different search term or clear the filters."
                 : "Add your first customer to start tracking their orders and balance."}
             </p>
+            {!(search || activeFilterCount > 0) && (
+              <button type="button" className="btn btn--primary empty-state__action" onClick={() => navigate("/customers/new")}>
+                Add Customer
+              </button>
+            )}
           </div>
         )}
 
@@ -210,14 +223,13 @@ export default function CustomersListPage() {
                 <thead>
                   <tr>
                     {SORT_COLUMNS.map((column) => (
-                      <th key={column.key}>
+                      <th key={column.key} className={NUMERIC_SORT_KEYS.has(column.key) ? "col-numeric" : undefined}>
                         <button type="button" className="customers-page__sort-btn" onClick={() => toggleSort(column.key)}>
                           {column.label}
                           <span className="customers-page__sort-icon">{sortIndicator(column.key)}</span>
                         </button>
                       </th>
                     ))}
-                    <th>Company</th>
                     <th>Type</th>
                     <th>Phone</th>
                     <th>Status</th>
@@ -225,23 +237,32 @@ export default function CustomersListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {customers.map((customer) => (
+                  {customers.map((customer) => {
+                    const initials = customer.name
+                      ? customer.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+                      : "?";
+                    return (
                     <tr key={customer.id}>
-                      <td>{customer.customer_code}</td>
-                      <td>
-                        <Link to={`/customers/${customer.id}`} className="customers-page__name-link">
-                          {customer.name}
+                      <td data-label="Code">{customer.customer_code}</td>
+                      <td data-label="Name">
+                        <Link to={`/customers/${customer.id}`} className="customers-page__identity">
+                          <span className="customers-page__avatar" aria-hidden="true">{initials}</span>
+                          <span className="customers-page__identity-text">
+                            <span className="customers-page__name-link">{customer.name}</span>
+                            {customer.company_name && (
+                              <span className="customers-page__identity-sub">{customer.company_name}</span>
+                            )}
+                          </span>
                         </Link>
                       </td>
-                      <td className="customers-page__capitalize">{customer.category}</td>
-                      <td>{customer.city || "\u2014"}</td>
-                      <td>{formatCurrency(customer.credit_limit)}</td>
-                      <td>{formatCurrency(customer.current_balance)}</td>
-                      <td>{formatDate(customer.created_at)}</td>
-                      <td>{customer.company_name || "\u2014"}</td>
-                      <td className="customers-page__capitalize">{customer.customer_type}</td>
-                      <td>{customer.phone}</td>
-                      <td>
+                      <td data-label="Category" className="customers-page__capitalize">{customer.category}</td>
+                      <td data-label="City">{customer.city || "\u2014"}</td>
+                      <td data-label="Credit Limit" className="col-numeric">{formatCurrency(customer.credit_limit)}</td>
+                      <td data-label="Balance" className="col-numeric">{formatCurrency(customer.current_balance)}</td>
+                      <td data-label="Added">{formatDate(customer.created_at)}</td>
+                      <td data-label="Type" className="customers-page__capitalize">{customer.customer_type}</td>
+                      <td data-label="Phone">{customer.phone}</td>
+                      <td data-label="Status">
                         {customer.is_deleted ? (
                           <StatusBadge variant="neutral">Archived</StatusBadge>
                         ) : customer.is_active ? (
@@ -250,7 +271,7 @@ export default function CustomersListPage() {
                           <StatusBadge variant="warning">Inactive</StatusBadge>
                         )}
                       </td>
-                      <td className="customers-page__col-actions">
+                      <td className="customers-page__col-actions" data-label="Actions">
                         <div className="customers-page__row-actions">
                           <Link to={`/customers/${customer.id}/edit`} className="btn btn--secondary btn--sm">
                             Edit
@@ -265,7 +286,8 @@ export default function CustomersListPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

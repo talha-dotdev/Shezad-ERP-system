@@ -47,7 +47,14 @@
   color: var(--text-secondary);
   width: 100%;
   font-family: var(--font-body);
-  cursor: not-allowed;
+  /* Placeholder control — search isn't wired to real data yet (see the
+     component's comment), so it's `disabled` on purpose. `not-allowed`
+     is the browser default cursor for a disabled input, but it renders
+     as an alarming red "blocked" icon on hover, which reads as broken
+     rather than "coming soon". `default` (the plain arrow) still can't
+     be typed into — disabled inputs never accept focus/typing either
+     way — it just doesn't look like an error. */
+  cursor: default;
 }
 
 .recent-transactions__table-wrap {
@@ -159,7 +166,12 @@
   border: 1px solid var(--surface-border);
   background: var(--surface);
   color: var(--text-secondary);
-  cursor: not-allowed;
+  /* Same reasoning as .recent-transactions__search input above — real
+     pagination ships with real list data (see the component's comment);
+     until then these stay `disabled`, but without the red "blocked"
+     hover cursor. */
+  cursor: default;
+  opacity: 0.55;
 }
 
 .recent-transactions__pagination-controls button svg {

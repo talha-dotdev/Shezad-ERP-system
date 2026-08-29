@@ -61,7 +61,10 @@ class MaterialCategoryViewSet(viewsets.ModelViewSet):
         # of role. Set it per-action here, same pattern as CustomerViewSet.
         self.required_permission_code = self.permission_code_map.get(self.action)
         return super().get_permissions()
-
+    def perform_create(self, serializer):
+        serializer.save(
+        organization=self.request.user.organization
+    )
     def get_queryset(self):
         return MaterialCategory.objects.filter(
             organization=self.request.user.organization
@@ -94,7 +97,10 @@ class SupplierCategoryViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         self.required_permission_code = self.permission_code_map.get(self.action)
         return super().get_permissions()
-
+    def perform_create(self, serializer):
+        serializer.save(
+        organization=self.request.user.organization
+    )
     def get_queryset(self):
         return SupplierCategory.objects.filter(
             organization=self.request.user.organization
@@ -166,14 +172,32 @@ class SupplierViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         org = self.request.user.organization
-        
-        # Base queryset with organization filter
-        queryset = Supplier.objects.filter(
-            organization=org,
-            is_deleted=False
-        )
-        
-        # Optimize queries with select_related and prefetch_related
+
+        # Base queryset — org-scoped only. Soft-delete filtering used to be
+        # applied unconditionally here (`is_deleted=False` baked into the
+        # base queryset), which meant archived suppliers could never be
+        # reached by ID at all: not via `retrieve`, and critically not via
+        # `restore` either, since DRF's get_object() -> get_queryset() ->
+        # 404s on anything filtered out here. The "Restore" button was
+        # therefore calling an endpoint that could never succeed. Fixed to
+        # match CustomerViewSet.get_queryset's pattern: only the `list`
+        # action applies the is_deleted/archived filtering below: detail
+        # actions (retrieve/update/destroy/restore/block/unblock/analytics)
+        # always see the full org-scoped queryset regardless of archive
+        # state, exactly like Customers does for the same reason.
+        queryset = Supplier.objects.filter(organization=org)
+
+        # Optimize queries with select_related and prefetch_related.
+        # 'documents' used to be prefetched here unconditionally with a
+        # sliced queryset (`[:5]`) — Django cannot attach the required
+        # join filter to an already-sliced queryset, so this raised
+        # "Cannot filter a query once a slice has been taken" on every
+        # single list request (verified by actually exercising this view
+        # end-to-end, not just reading the code). It's also completely
+        # unused work for `list`: SupplierListSerializer never includes
+        # a `documents` field — only SupplierDetailSerializer does — so
+        # it's now only prefetched (unsliced; a supplier's document count
+        # is small enough not to need capping) for non-list actions.
         queryset = queryset.select_related(
             'category', 'created_by', 'blocked_by'
         ).prefetch_related(
@@ -181,12 +205,38 @@ class SupplierViewSet(viewsets.ModelViewSet):
                 'supplier_materials',
                 queryset=SupplierMaterial.objects.select_related('material')
             ),
-            Prefetch(
-        'documents',
-        queryset=SupplierDocument.objects.order_by('-created_at')
-         )
         )
-        
+        if self.action != 'list':
+            queryset = queryset.prefetch_related(
+                Prefetch(
+                    'documents',
+                    queryset=SupplierDocument.objects.order_by('-created_at')
+                )
+            )
+
+        if self.action != 'list':
+            return queryset.distinct()
+
+        # Archived vs active — a separate boolean param from `status`
+        # below, since Supplier.status (active/inactive/blocked) is an
+        # unrelated field from the soft-delete flag. Accepts "true"/"1"
+        # for the archived view; anything else (including absent) means
+        # the normal active list, matching every other list default in
+        # this project.
+        archived_param = (self.request.query_params.get('archived') or '').lower()
+        if archived_param in ('true', '1'):
+            queryset = queryset.filter(is_deleted=True)
+        else:
+            queryset = queryset.filter(is_deleted=False)
+
+        # Walk-in suppliers (apps.purchases' inline "Walk-in Supplier" flow)
+        # are real Supplier rows — needed for payable/balance tracking on
+        # their purchase — but aren't meant to clutter the main Suppliers
+        # directory a business owner actually manages day to day. List-only;
+        # retrieve/update/etc. already returned above this point untouched,
+        # so a Purchase's supplier info still loads normally by ID.
+        queryset = queryset.filter(is_walk_in=False)
+
         # Filter by status
         status_param = self.request.query_params.get('status')
         if status_param:
@@ -225,27 +275,18 @@ class SupplierViewSet(viewsets.ModelViewSet):
         return queryset.distinct().order_by('-created_at')
     
     def perform_create(self, serializer):
-        """Create supplier with auto-generated code if not provided."""
-        if not serializer.validated_data.get('supplier_code'):
-            # Generate unique supplier code
-            last_supplier = Supplier.objects.filter(
-                organization=self.request.user.organization
-            ).order_by('-created_at').first()
-            
-            if last_supplier:
-                # Extract number from last code (e.g., SUP-2024-001 -> 001)
-                import re
-                match = re.search(r'(\d+)$', last_supplier.supplier_code)
-                if match:
-                    next_num = int(match.group(1)) + 1
-                else:
-                    next_num = 1
-            else:
-                next_num = 1
-            
-            year = timezone.now().year
-            serializer.validated_data['supplier_code'] = f'SUP-{year}-{next_num:03d}'
-        
+        # supplier_code generation lives entirely in Supplier.save() now
+        # (see models.py's _next_supplier_code) — this override used to
+        # duplicate that logic with its own, buggier generator: it
+        # ordered by `-created_at` (not the actual code number, so it
+        # could pick a lower-numbered code as "last" and collide) and
+        # included soft-deleted suppliers in that lookup. Since
+        # SupplierCreateUpdateSerializer no longer even accepts
+        # `supplier_code` as an input field, this branch always ran and
+        # silently overrode the model's own correct generator on every
+        # single create. Removed — serializer.save() now reaches
+        # Supplier.save() with an empty code, which generates it safely
+        # under a select_for_update transaction.
         serializer.save()
     
     def perform_destroy(self, instance):
@@ -332,7 +373,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
             'detail': _('Supplier blocked successfully.'),
             'status': supplier.status,
             'blocked_at': supplier.blocked_at,
-            'blocked_by': supplier.blocked_by.get_full_name() if supplier.blocked_by else None
+            'blocked_by': supplier.blocked_by.full_name if supplier.blocked_by else None
         })
     
     @action(detail=True, methods=['post'])
@@ -458,16 +499,30 @@ class SupplierDocumentViewSet(viewsets.ModelViewSet):
         return queryset.order_by('-created_at')
     
     def perform_create(self, serializer):
-        """Attach supplier from URL or data."""
+        """Attach supplier and organization to the uploaded document."""
         supplier_id = self.request.data.get('supplier')
-        if supplier_id:
-            supplier = Supplier.objects.get(
-                id=supplier_id,
-                organization=self.request.user.organization
-            )
-            serializer.save(supplier=supplier)
-        else:
-            serializer.save()
+
+        if not supplier_id:
+            raise serializers.ValidationError({
+                'supplier': _('Supplier is required.')
+            })
+
+        supplier = Supplier.objects.filter(
+            id=supplier_id,
+            organization=self.request.user.organization,
+            is_deleted=False
+        ).first()
+
+        if not supplier:
+            raise serializers.ValidationError({
+                'supplier': _('Supplier not found.')
+            })
+
+        serializer.save(
+            supplier=supplier,
+            organization=self.request.user.organization
+        )
+
     
     @action(detail=True, methods=['post'])
     def verify(self, request, pk=None):
@@ -486,6 +541,6 @@ class SupplierDocumentViewSet(viewsets.ModelViewSet):
         
         return Response({
             'detail': _('Document verified successfully.'),
-            'verified_by': request.user.get_full_name(),
+            'verified_by': request.user.full_name,
             'verified_at': document.verified_at
         })

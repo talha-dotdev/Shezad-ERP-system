@@ -14,7 +14,12 @@ import { getStepUpToken } from "./tokenStorage.js";
 // Extend this list alongside settings.STEP_UP_PROTECTED_SCOPES as more
 // modules (Khata, Reports, Settings, Payroll, Owner Settings) adopt
 // re-authentication — no other axiosClient change is needed.
-const STEP_UP_SCOPES_BY_PATH = [{ prefix: "/v1/customers/", scope: "customers" }];
+const STEP_UP_SCOPES_BY_PATH = [
+  { prefix: "/v1/customers/", scope: "customers" },
+  { prefix: "/v1/sales/", scope: "sales" },
+  { prefix: "/v1/core/organizations/", scope: "settings" },
+  { prefix: "/v1/core/settings-summary/", scope: "settings" },
+];
 
 function stepUpScopeForUrl(url = "") {
   const match = STEP_UP_SCOPES_BY_PATH.find(({ prefix }) => url.includes(prefix));

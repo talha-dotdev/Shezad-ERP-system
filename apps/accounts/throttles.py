@@ -20,8 +20,13 @@ class LoginRateThrottle(SimpleRateThrottle):
     scope = "login"
 
     def get_cache_key(self, request, view):
-        phone = str(request.data.get("phone", "")).strip()
-        ident = phone or self.get_ident(request)
+        # `identifier` (phone or email) is the current field name; `phone`
+        # is kept as a fallback so any older client still sending the
+        # original {"phone": ...} shape is still throttled correctly.
+        identifier = str(
+            request.data.get("identifier", request.data.get("phone", ""))
+        ).strip()
+        ident = identifier or self.get_ident(request)
         return self.cache_format % {"scope": self.scope, "ident": ident}
 
 
@@ -67,6 +72,23 @@ class ReAuthRateThrottle(SimpleRateThrottle):
     """
 
     scope = "reauth"
+
+    def get_cache_key(self, request, view):
+        user = getattr(request, "user", None)
+        ident = str(getattr(user, "id", "")) or self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class OwnerActionRateThrottle(SimpleRateThrottle):
+    """
+    Phase 9 — throttles both the Owner-OTP request and verify endpoints
+    per requesting user, the same reasoning as ReAuthRateThrottle above:
+    stops either brute-forcing a pending owner-verification code or
+    spamming the Owner's inbox with requests. Rate configured in
+    settings.py under REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["owner_action"].
+    """
+
+    scope = "owner_action"
 
     def get_cache_key(self, request, view):
         user = getattr(request, "user", None)

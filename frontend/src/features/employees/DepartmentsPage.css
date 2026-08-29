@@ -1,0 +1,167 @@
+.departments-page {
+  max-width: 1440px;
+}
+
+.departments-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.departments-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.departments-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.departments-page__table-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.departments-page__error {
+  margin: 0;
+  padding: 16px 20px;
+  color: var(--error);
+}
+
+.departments-page__loading {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.departments-page__skeleton-row {
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+.departments-page__table-wrap {
+  overflow-x: auto;
+}
+
+.departments-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.departments-page__table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.departments-page__table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.departments-page__table tr:last-child td {
+  border-bottom: none;
+}
+
+.departments-page__col-actions {
+  white-space: nowrap;
+}
+
+.departments-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.departments-page__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.departments-page__form input {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+}
+
+.departments-page__required {
+  color: var(--error);
+}
+
+.departments-page__field-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--error);
+  background: var(--error-soft);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+}
+
+/* ================= Mobile: stack table cells like other list pages ================= */
+@media (max-width: 720px) {
+  .departments-page__table thead {
+    display: none;
+  }
+
+  .departments-page__table,
+  .departments-page__table tbody,
+  .departments-page__table tr,
+  .departments-page__table td {
+    display: block;
+    width: 100%;
+  }
+
+  .departments-page__table tr {
+    border-bottom: 1px solid var(--surface-border);
+    padding: 8px 0;
+  }
+
+  .departments-page__table td {
+    border-bottom: none;
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+
+  .departments-page__table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-right: 12px;
+  }
+}

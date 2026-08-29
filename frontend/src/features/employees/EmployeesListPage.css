@@ -1,0 +1,282 @@
+.employees-page {
+  max-width: 1440px;
+}
+
+.employees-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.employees-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.employees-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.employees-page__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.employees-page__toolbar .search-box {
+  max-width: 340px;
+}
+
+.employees-page__filter {
+  width: auto;
+  min-width: 150px;
+}
+
+.employees-page__table-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.employees-page__error {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.employees-page__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.employees-page__skeleton-row {
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    var(--surface-border) 37%,
+    var(--surface-alt) 63%
+  );
+  background-size: 400% 100%;
+  animation: employees-skeleton-shimmer 1.4s ease infinite;
+}
+
+@keyframes employees-skeleton-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+.employees-page__table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+}
+
+.employees-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.employees-page__table thead th {
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.employees-page__table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.employees-page__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.employees-page__table tbody tr:nth-child(even) td {
+  background: var(--surface-alt);
+}
+
+.employees-page__table tbody tr:hover td {
+  background: var(--primary-soft);
+}
+
+.employees-page__avatar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.employees-page__avatar-img,
+.employees-page__avatar-fallback {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  object-fit: cover;
+}
+
+.employees-page__avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.employees-page__name-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.employees-page__name-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.employees-page__col-actions {
+  text-align: right;
+}
+
+.employees-page__row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ================= Responsive: mobile card transform =================
+   Same CSS-only "data-label" technique used on Stock/Customers/Suppliers:
+   below 640px each row becomes a self-contained card instead of forcing
+   an 8-column table into horizontal scroll on a phone. */
+@media (max-width: 1024px) {
+  .employees-page__table {
+    font-size: 12.5px;
+  }
+
+  .employees-page__table tbody td,
+  .employees-page__table thead th {
+    padding: 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .employees-page__toolbar .search-box {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .employees-page__table-card {
+    padding: 14px;
+  }
+
+  .employees-page__table-wrap {
+    overflow-x: visible;
+    border: none;
+  }
+
+  .employees-page__table {
+    display: block;
+  }
+
+  .employees-page__table thead {
+    display: none;
+  }
+
+  .employees-page__table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .employees-page__table tbody tr {
+    display: block;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 4px 0;
+  }
+
+  .employees-page__table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px dashed var(--surface-border);
+    white-space: normal;
+    text-align: right;
+  }
+
+  .employees-page__table tbody tr td:last-child {
+    border-bottom: none;
+  }
+
+  .employees-page__table tbody td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* Name row (with avatar) acts as the card's title */
+  .employees-page__table tbody td[data-label="Name"] {
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--surface-border);
+  }
+
+  .employees-page__table tbody td[data-label="Name"]::before {
+    display: none;
+  }
+
+  .employees-page__avatar {
+    width: 100%;
+  }
+
+  .employees-page__col-actions {
+    text-align: left;
+  }
+
+  .employees-page__row-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}

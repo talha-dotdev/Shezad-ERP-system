@@ -1,5 +1,5 @@
+import { Link } from "react-router-dom";
 import { formatCurrency, formatDate } from "../../../utils/formatCurrency.js";
-import { recentTransactions } from "../data/dashboardMockData.js";
 import "./RecentTransactionsTable.css";
 
 const STATUS_CLASS = {
@@ -8,7 +8,14 @@ const STATUS_CLASS = {
   Partial: "status-badge--partial",
 };
 
-export default function RecentTransactionsTable() {
+/**
+ * Integration phase: rows come from apps.khata's centralized
+ * transactions feed (KhataTransactionsView, via useDashboardData) — the
+ * same merged Sales/Purchase payments, returns, adjustments, and loan
+ * activity the /khata/transactions page itself lists, just the latest
+ * few for the Dashboard.
+ */
+export default function RecentTransactionsTable({ recentTransactions = [] }) {
   return (
     <section className="recent-transactions" aria-label="Recent transactions">
       <div className="recent-transactions__toolbar">
@@ -23,6 +30,8 @@ export default function RecentTransactionsTable() {
           </svg>
           <input type="text" placeholder="Search transactions..." disabled />
         </div>
+
+        <Link to="/khata/transactions" className="dashboard-section__link">View all</Link>
       </div>
 
       {recentTransactions.length === 0 ? (
@@ -50,8 +59,16 @@ export default function RecentTransactionsTable() {
                 </tr>
               </thead>
               <tbody>
-                {recentTransactions.map((txn) => (
-                  <tr key={txn.id}>
+                {recentTransactions.map((txn, index) => (
+                  // Key is the composite source/source_id pair computed in
+                  // useDashboardData's mapTransaction — genuinely unique
+                  // per underlying database row, unlike `txn.id` (the
+                  // human-readable reference shown in the ID column
+                  // below, which two different rows can share — see
+                  // mapTransaction's comment for why). Index is only a
+                  // last-resort fallback for the unexpected case of a row
+                  // missing both `source` and `source_id`.
+                  <tr key={txn.key ?? `txn-fallback-${index}`}>
                     <td className="recent-transactions__id">{txn.id}</td>
                     <td>{txn.type}</td>
                     <td>{txn.party}</td>

@@ -1,0 +1,49 @@
+.quick-add-item-modal__field {
+  margin-bottom: 14px;
+}
+
+.quick-add-item-modal__label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.quick-add-item-modal__input {
+  width: 100%;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  box-sizing: border-box;
+}
+
+.quick-add-item-modal__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.quick-add-item-modal__hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.quick-add-item-modal__error {
+  background: var(--error-soft);
+  color: var(--error);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.quick-add-item-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}

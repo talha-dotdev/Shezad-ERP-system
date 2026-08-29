@@ -1,5 +1,7 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
+SETTINGS_PERMISSION_CODE = "security.owner_settings"
+
 
 class IsSameOrganization(BasePermission):
     """
@@ -62,3 +64,37 @@ class HasPermissionCode(BasePermission):
             return True
 
         return user.has_permission_code(required_code)
+
+
+class IsOwnerSettingsOrReadOnly(BasePermission):
+    """
+    Settings module (Phase 1) — used on OrganizationViewSet so that:
+
+      - Any authenticated user in the organization can still READ the
+        Organization row (name/logo/etc. are shown in normal UI chrome,
+        not just the Settings page), matching the previous behavior.
+      - Only users holding "security.owner_settings" (Owner by default —
+        see apps.accounts.roles.DEFAULT_ROLE_PERMISSIONS) may UPDATE it.
+
+    Deliberately does NOT grant create/delete — Organization rows are
+    still provisioned by signup/admin tooling, never through this API,
+    exactly as before this change (previously enforced by restricting the
+    whole ViewSet to superusers; this narrows that restriction to write
+    methods only, rather than removing it).
+    """
+
+    message = "Only an Owner (security.owner_settings) can modify Settings."
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        if request.method not in ("PUT", "PATCH"):
+            # POST/DELETE on Organization stay off-limits through this
+            # endpoint regardless of permission code — unchanged from the
+            # previous "superusers only" behavior for create/delete.
+            return bool(getattr(request.user, "is_superuser", False))
+        if getattr(request.user, "is_superuser", False):
+            return True
+        return request.user.has_permission_code(SETTINGS_PERMISSION_CODE)

@@ -8,6 +8,7 @@ class OrganizationAdmin(admin.ModelAdmin):
     list_display = ("name", "business_type", "default_currency", "is_active", "created_at")
     search_fields = ("name",)
     list_filter = ("is_active",)
+    fields = ("name", "business_type", "default_currency", "timezone", "is_active", "address", "phone", "email")
 
 
 @admin.register(Warehouse)

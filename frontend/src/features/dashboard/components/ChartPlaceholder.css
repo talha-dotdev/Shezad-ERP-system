@@ -27,28 +27,75 @@
   font-family: var(--font-display);
 }
 
+.chart-placeholder__latest-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .chart-placeholder__latest {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--text-primary);
+}
+
+.chart-placeholder__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+}
+
+.chart-placeholder__delta--up {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.chart-placeholder__delta--down {
+  color: var(--error);
+  background: var(--error-soft);
 }
 
 .chart-placeholder__svg {
   width: 100%;
-  height: 120px;
+  height: 132px;
   display: block;
+  cursor: crosshair;
+}
+
+.chart-placeholder__tooltip-row {
+  height: 16px;
+  margin-top: 2px;
+}
+
+.chart-placeholder__tooltip {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.chart-placeholder__tooltip strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.chart-placeholder__tooltip--placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
 }
 
 .chart-placeholder__labels {
   display: flex;
   justify-content: space-between;
-  margin-top: 6px;
+  margin-top: 4px;
   font-size: 10.5px;
   color: var(--text-secondary);
 }
 
 .chart-placeholder__empty {
-  height: 120px;
+  height: 148px;
   display: flex;
   flex-direction: column;
   align-items: center;

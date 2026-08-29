@@ -2,39 +2,48 @@
 
 :root {
   /* ================= ERP Design System =================
-     Enterprise light theme: deep blue as the primary brand color,
-     modern cyan as the interactive accent, white surfaces with soft
-     shadows on a very light gray canvas — the palette specified for
-     this product. Semantic colors (success/warning/danger) are used
+     Enterprise light theme: Deep Navy as the primary brand color,
+     Emerald as the interactive accent, white surfaces with soft
+     shadows on a soft slate canvas — the palette specified for this
+     product. Semantic colors (success/warning/danger/info) are used
      consistently for status, trend, and alert states across the app. */
 
-  --bg: #f3f5f9;
+  /* Sidebar width — shared between Sidebar.css (the fixed sidebar
+     itself) and DashboardLayout.css (the content area's reserved
+     margin), so both always agree and never drift out of sync when
+     the sidebar is expanded vs collapsed. */
+  --sidebar-width: 264px;
+  --sidebar-width-collapsed: 76px;
+
+  --bg: #f8fafc;
   --surface: #ffffff;
-  --surface-alt: #f7f9fc;
-  --surface-border: #e3e8f0;
+  --surface-alt: #f1f5f9;
+  --surface-border: #e2e8f0;
 
-  --text-primary: #16233f;
-  --text-secondary: #66748c;
-  --text-muted: #96a2b8;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
 
-  /* Primary — Deep Blue */
-  --primary: #17356b;
-  --primary-dark: #0f2650;
-  --primary-light: #2c4f8f;
-  --primary-soft: #e8eefa;
+  /* Primary — Deep Navy */
+  --primary: #0f172a;
+  --primary-dark: #0b1220;
+  --primary-light: #1e293b;
+  --primary-soft: #e7e9ee;
 
-  /* Accent — Modern Cyan */
-  --accent: #0ea5c4;
-  --accent-hover: #0b87a1;
-  --accent-soft: rgba(14, 165, 196, 0.12);
+  /* Accent — Emerald */
+  --accent: #10b981;
+  --accent-hover: #0d9668;
+  --accent-soft: rgba(16, 185, 129, 0.12);
 
   /* Status */
-  --success: #1a9d5c;
-  --success-soft: rgba(26, 157, 92, 0.12);
-  --warning: #e08a00;
-  --warning-soft: rgba(224, 138, 0, 0.12);
-  --error: #e5484d;
-  --error-soft: rgba(229, 72, 77, 0.12);
+  --success: #10b981;
+  --success-soft: rgba(16, 185, 129, 0.12);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.12);
+  --error: #ef4444;
+  --error-soft: rgba(239, 68, 68, 0.12);
+  --info: #3b82f6;
+  --info-soft: rgba(59, 130, 246, 0.12);
 
   /* Legacy alias kept so existing components resolve to the danger color */
   --danger: var(--error);
@@ -42,10 +51,19 @@
 
   /* Extra category accent (Inventory KPI) — tokenized like the rest so
      dark mode can repaint it without touching component CSS. */
-  --violet: #6b5ce0;
-  --violet-soft: rgba(107, 92, 224, 0.12);
+  --violet: #7c6fe0;
+  --violet-soft: rgba(124, 111, 224, 0.12);
 
-  --scrollbar-thumb: #c7d0e0;
+  /* Always-navy sidebar surface — stays constant across light/dark so
+     the sidebar keeps its brand identity regardless of page theme. */
+  --sidebar-bg: #0f172a;
+  --sidebar-bg-active: #10b981;
+  --sidebar-text: #94a3b8;
+  --sidebar-text-active: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+
+  --scrollbar-thumb: #cbd5e1;
 
   --radius-sm: 8px;
   --radius: 12px;
@@ -65,6 +83,72 @@
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
+/* ================= Accent presets =================
+   Settings → Appearance lets the person pick one of a small, fixed set
+   of accent colors (see ThemeContext's ACCENT_OPTIONS) — never arbitrary
+   CSS. Emerald (the product default) needs no override since it already
+   matches :root above; the other three swap --accent/--accent-hover/
+   --accent-soft only, so every component that reads those tokens
+   (buttons, active nav states, focus rings, chart lines) repaints
+   consistently without per-component changes. Layered after both the
+   light and dark theme blocks so it wins regardless of data-theme. */
+html[data-accent="sky"] {
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.12);
+}
+
+html[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-hover: #d97f06;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+}
+
+html[data-accent="violet"] {
+  --accent: #7c6fe0;
+  --accent-hover: #6355c9;
+  --accent-soft: rgba(124, 111, 224, 0.14);
+}
+
+html[data-theme="dark"][data-accent="sky"] {
+  --accent: #5b9dff;
+  --accent-hover: #7fb2ff;
+  --accent-soft: rgba(91, 157, 255, 0.16);
+}
+
+html[data-theme="dark"][data-accent="amber"] {
+  --accent: #f5a623;
+  --accent-hover: #ffb84d;
+  --accent-soft: rgba(245, 166, 35, 0.18);
+}
+
+html[data-theme="dark"][data-accent="violet"] {
+  --accent: #9b8ff5;
+  --accent-hover: #b0a6ff;
+  --accent-soft: rgba(155, 143, 245, 0.18);
+}
+
+/* ================= Density =================
+   Settings → Appearance "Compact" option tightens the handful of
+   highest-traffic paddings (page content area, table cells, KPI cards)
+   rather than rewriting every component's spacing — most padding in
+   this codebase is a literal px value per component, so a full spacing-
+   token migration is out of scope for a UI preference toggle. */
+html[data-density="compact"] .dashboard-shell__content {
+  padding: 18px 20px 28px;
+}
+
+html[data-density="compact"] .kpi-card {
+  padding: 14px 16px 13px;
+}
+
+html[data-density="compact"] .chart-placeholder,
+html[data-density="compact"] table td,
+html[data-density="compact"] table th {
+  padding-top: 0.7em;
+  padding-bottom: 0.7em;
+}
+
 /* ================= Dark theme =================
    Same token names, repainted values — every component that already
    consumes var(--bg), var(--surface), var(--primary), etc. picks this up
@@ -73,35 +157,47 @@
    index.html sets the same attribute before first paint to avoid a
    flash of the wrong theme. */
 html[data-theme="dark"] {
-  --bg: #0e1420;
-  --surface: #161d2c;
-  --surface-alt: #1c2436;
-  --surface-border: #2b3450;
+  --bg: #0b1220;
+  --surface: #111a2c;
+  --surface-alt: #172236;
+  --surface-border: #263149;
 
-  --text-primary: #edf0f7;
-  --text-secondary: #9aa6c3;
-  --text-muted: #6d7793;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
 
-  --primary: #4d7fe0;
-  --primary-dark: #3563c4;
-  --primary-light: #7ba1ea;
-  --primary-soft: rgba(77, 127, 224, 0.16);
+  --primary: #2c3b5c;
+  --primary-dark: #1c273f;
+  --primary-light: #3d5075;
+  --primary-soft: rgba(148, 163, 184, 0.12);
 
-  --accent: #2fc7ea;
-  --accent-hover: #5cd6f2;
-  --accent-soft: rgba(47, 199, 234, 0.16);
+  --accent: #10d999;
+  --accent-hover: #34e6ac;
+  --accent-soft: rgba(16, 217, 153, 0.16);
 
-  --success: #34c17f;
-  --success-soft: rgba(52, 193, 127, 0.16);
-  --warning: #f0a63d;
-  --warning-soft: rgba(240, 166, 61, 0.16);
+  --success: #10d999;
+  --success-soft: rgba(16, 217, 153, 0.16);
+  --warning: #f5a623;
+  --warning-soft: rgba(245, 166, 35, 0.16);
   --error: #f2666b;
   --error-soft: rgba(242, 102, 107, 0.16);
+  --info: #5b9dff;
+  --info-soft: rgba(91, 157, 255, 0.16);
 
-  --violet: #8b7dee;
-  --violet-soft: rgba(139, 125, 238, 0.18);
+  --violet: #9b8ff5;
+  --violet-soft: rgba(155, 143, 245, 0.18);
 
-  --scrollbar-thumb: #384258;
+  /* Sidebar stays the same Deep Navy identity in dark mode too — it's
+     already close to the page background here, so a hairline border
+     (see Sidebar.css) keeps it visually separated. */
+  --sidebar-bg: #0a0f1c;
+  --sidebar-bg-active: #10d999;
+  --sidebar-text: #8593ad;
+  --sidebar-text-active: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.06);
+  --sidebar-hover: rgba(255, 255, 255, 0.05);
+
+  --scrollbar-thumb: #33405c;
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
@@ -209,6 +305,20 @@ input:focus-visible,
   white-space: nowrap;
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease),
     box-shadow 0.15s var(--ease), transform 0.1s var(--ease);
+}
+
+/* Form-submit buttons swap their label for "Saving..." while a request is
+   in flight (see the six *FormPage submit buttons). Without a reserved
+   minimum width the button visibly shrinks/grows the instant the label
+   changes, which reads as a layout jump right when the person's eye is on
+   it. Sized for the longest current label ("Create Draft Sale"); reuse
+   this class on any future submit button that swaps its label. */
+.btn--form-submit {
+  min-width: 172px;
+}
+
+.btn--loading {
+  cursor: default;
 }
 
 .btn:active {
@@ -343,6 +453,22 @@ input:focus-visible,
   font-family: var(--font-body);
 }
 
+/* Hide native number-input spin buttons everywhere (Qty, Rate, Discount,
+   Tax, and every other numeric .form-input across the ERP). They render
+   inconsistently across browsers, make the field visibly taller than its
+   siblings the moment it's focused/hovered (as seen on the Sales items
+   table), and aren't needed since every number field here is typed or
+   pasted, not incremented one click at a time. */
+.form-input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.form-input[type="number"]::-webkit-outer-spin-button,
+.form-input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .form-input:focus,
 .form-select:focus,
 .form-textarea:focus {
@@ -372,4 +498,22 @@ input:focus-visible,
   background-position: right 10px center;
   background-size: 16px;
   padding-right: 32px;
+}
+
+/* Shared "add your first record" CTA inside empty-state blocks. `.empty-state`
+   itself is defined per-page (CustomersListPage.css, SalesOrdersListPage.css,
+   etc.) but this action button is placed globally so it works no matter which
+   page's copy of the class happens to load first. */
+.empty-state__action {
+  margin-top: 8px;
+}
+
+/* Right-aligned numeric table cells (currency, quantities, running
+   balances) — apply to both the <td> and its matching <th> so the column
+   is right-aligned top to bottom, matching standard ERP/accounting table
+   conventions. tabular-nums keeps digits from jittering in width as rows
+   with different amounts render. */
+.col-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

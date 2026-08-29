@@ -30,14 +30,37 @@ def _signed_opening_balance(instance):
 def _current_balance(instance):
     """
     Current Balance = Opening Balance (signed) + Sales/Debits - Payments/
-    Credits. Sales and Khata (payments/ledger) don't exist yet, so there
-    is nothing to add or subtract — this deliberately just returns the
-    signed opening balance today. The moment a Sales/Khata module exists,
-    this one function is where their debit/credit totals get folded in;
-    nothing about the Customer model, serializer field list, or API
-    contract needs to change for that to happen.
+    Credits. Now that the Sales module exists, this folds in every
+    non-cancelled SalesOrder's amount_due (grand_total already net of
+    that sale's own non-cancelled payments — see
+    apps.sales.services.recalculate_payment_state) — no separate Khata
+    ledger needed for this figure yet, per this function's own prior
+    docstring inviting exactly this change.
+
+    Lazy import: apps.customers doesn't otherwise depend on apps.sales;
+    only this one function does, and only once Sales rows actually
+    exist for the customer.
     """
-    return _signed_opening_balance(instance)
+    from django.apps import apps as django_apps
+
+    balance = _signed_opening_balance(instance)
+    if django_apps.is_installed("apps.sales"):
+        from django.db.models import Sum
+
+        from apps.sales.models import SalesOrder
+
+        # DRAFT sales aren't a real commitment yet (still editable,
+        # not yet stock-committed), so they're excluded here the same
+        # way CANCELLED is — otherwise apps.sales.services.confirm_sale's
+        # own credit-limit check (current_balance + this sale's total)
+        # would double-count the very sale being confirmed.
+        outstanding = (
+            SalesOrder.objects.filter(customer=instance)
+            .exclude(status__in=[SalesOrder.DRAFT, SalesOrder.CANCELLED])
+            .aggregate(total=Sum("amount_due"))["total"]
+        )
+        balance += outstanding or Decimal("0")
+    return balance
 
 
 class CustomerListSerializer(serializers.ModelSerializer):

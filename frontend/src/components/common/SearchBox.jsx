@@ -2,25 +2,27 @@ import { useState } from "react";
 import "./SearchBox.css";
 
 /**
- * Presentational search input. Deliberately uncontrolled-from-outside for
- * now (Phase 2 has nothing to search against yet) — accepts onChange so
- * a future sprint can wire it to real search without changing this
- * component's shape.
- *
- * UI-only addition: tracks its own text locally so it can show a clear
- * button and a focused state, while still calling the same onChange
- * prop the parent already relies on.
+ * Presentational search input. Accepts onChange so a parent can wire it
+ * to real search without changing this component's shape — the global
+ * header now does exactly that via useGlobalSearch (see
+ * DashboardLayout.jsx), passing `value`/`onChange` in so this component
+ * becomes controlled instead of tracking its own local-only text, plus
+ * an optional `dropdown` node rendered directly under the input for
+ * live results. Every other caller that doesn't pass `value` keeps
+ * behaving exactly as before (uncontrolled, local state only).
  */
-export default function SearchBox({ placeholder = "Search...", onChange }) {
-  const [value, setValue] = useState("");
+export default function SearchBox({ placeholder = "Search...", onChange, value, dropdown, onFocus, onBlur, onKeyDown }) {
+  const isControlled = value !== undefined;
+  const [localValue, setLocalValue] = useState("");
+  const currentValue = isControlled ? value : localValue;
 
   function handleChange(event) {
-    setValue(event.target.value);
+    if (!isControlled) setLocalValue(event.target.value);
     onChange?.(event.target.value);
   }
 
   function handleClear() {
-    setValue("");
+    if (!isControlled) setLocalValue("");
     onChange?.("");
   }
 
@@ -34,11 +36,14 @@ export default function SearchBox({ placeholder = "Search...", onChange }) {
         type="text"
         className="search-box__input"
         placeholder={placeholder}
-        value={value}
+        value={currentValue}
         onChange={handleChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
         aria-label={placeholder}
       />
-      {value && (
+      {currentValue && (
         <button
           type="button"
           className="search-box__clear"
@@ -50,6 +55,7 @@ export default function SearchBox({ placeholder = "Search...", onChange }) {
           </svg>
         </button>
       )}
+      {dropdown}
     </div>
   );
 }

@@ -1,0 +1,25 @@
+.purchase-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--surface-border);
+  margin-bottom: 20px;
+}
+
+.purchase-tabs__tab {
+  padding: 10px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.purchase-tabs__tab--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.purchase-tabs__tab:hover:not(.purchase-tabs__tab--active) {
+  color: var(--text-primary);
+}

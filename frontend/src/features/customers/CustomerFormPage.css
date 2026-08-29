@@ -23,7 +23,7 @@
   padding: 5px 12px;
   border-radius: var(--radius-sm);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--accent);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 12.5px;

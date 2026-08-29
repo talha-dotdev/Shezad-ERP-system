@@ -4,6 +4,7 @@ Django settings for Shezad Enterprise ERP.
 All environment-specific values are read from .env (see .env.example).
 Never hardcode secrets, credentials, or environment-specific hosts here.
 """
+
 from datetime import timedelta
 from pathlib import Path
 
@@ -45,15 +46,16 @@ LOCAL_APPS = [
     "apps.accounts",
     "apps.customers",  # Phase 2: Customers module (CRUD, search/filter/sort, soft-delete/archive)
     "apps.suppliers",  # Phase 3: Suppliers module for Iron Scrap Dealer ERP
+    "apps.inventory",  # Inventory module (Items + Stock, Phase 1)
+    "apps.employees",  # Employees / Basic HR module (Departments, Designations, Employees, Attendance)
+    "apps.purchases",  # Purchases module (Purchase Orders, Goods Receipts, Returns, Supplier Bills/Payments)
+    "apps.sales",  # Sales module (Sales Orders, Deliveries, Returns, Payments)
+    "apps.khata",  # Khata module: payments, adjustments, loans, employee/customer/supplier ledgers
+    "apps.reports",  # Reports module: read-only reporting/analysis layer over existing ERP data
+    "apps.drafts",  # Pre-handover fix: generic autosave/Draft system used across every long form
     # Sprint 2+ apps are registered here as they are built:
     # "apps.materials",
-    # "apps.inventory",
     # "apps.parties",
-    # "apps.purchases",
-    # "apps.sales",
-    # "apps.khata",
-    # "apps.employees",
-    # "apps.reports",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -135,11 +137,25 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"  # Matches BIGSERIAL PK decision in DB architecture doc
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 # ---------------------------------------------------------------------------
 # Django REST Framework
 # ---------------------------------------------------------------------------
 REST_FRAMEWORK = {
+    "EXCEPTION_HANDLER": "apps.core.exceptions.custom_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
@@ -155,9 +171,10 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",  # Brute-force login protection — SRS Security Requirement
-        "password_reset": "5/min",  # Phase 3 — prevents reset-link spam / enumeration
+        "password_reset": "5/min",  # Phase 3 — prevents reset-OTP spam / enumeration
         "two_factor_verify": "10/min",  # Phase 4 — 2FA code-guessing protection
         "reauth": "10/min",  # Phase 5 — re-authentication (step-up) guessing protection
+        "owner_action": "10/min",  # Phase 9 — Owner-OTP request/verify guessing protection
     },
 }
 
@@ -199,15 +216,38 @@ CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-step-up-token",
+    # Phase 9 — Owner-Verified Sensitive Actions (see
+    # apps.accounts.permissions.OWNER_ACTION_HEADER). Missing this is
+    # exactly why the browser's CORS preflight rejects the header before
+    # the request is even sent, regardless of whether the backend itself
+    # would have accepted it.
+    "x-owner-verification-token",
 ]
 # ---------------------------------------------------------------------------
-# Phase 3 — Forgot Password
+# Phase 3 — Forgot Password (OTP, rebuilt)
 # ---------------------------------------------------------------------------
-# Base URL of the React app, used to build the "/reset-password/<token>"
-# link embedded in the reset email. No trailing slash.
+# No longer used to build a reset LINK — Forgot Password now emails a
+# 6-digit OTP instead (see ForgotPasswordView). FRONTEND_URL is kept for
+# any other place that still needs the app's own base URL.
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+# Legacy — PasswordResetToken/the old email-link flow is no longer used by
+# any view, but the setting (and the table) are left in place rather than
+# torn out, per "do not rebuild architecture unnecessarily".
 PASSWORD_RESET_TOKEN_LIFETIME_MINUTES = config(
     "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES", default=30, cast=int
+)
+# How long a Forgot Password OTP is valid for (SECURITY doc: "Expires
+# after 5 minutes").
+PASSWORD_RESET_OTP_TTL_MINUTES = config("PASSWORD_RESET_OTP_TTL_MINUTES", default=5, cast=int)
+# How long the signed "reset_token" issued after a successful OTP check
+# (PasswordResetVerifyOTPView) stays valid for the actual password change
+# (PasswordResetConfirmView) — deliberately short; the OTP step should
+# always be immediately followed by choosing a new password.
+PASSWORD_RESET_TOKEN_TTL_MINUTES = config("PASSWORD_RESET_TOKEN_TTL_MINUTES", default=10, cast=int)
+# Minimum time between two Forgot Password OTP requests for the same
+# account (SECURITY doc: "Suggested resend cooldown: 60 seconds").
+PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = config(
+    "PASSWORD_RESET_RESEND_COOLDOWN_SECONDS", default=60, cast=int
 )
 
 # ---------------------------------------------------------------------------
@@ -252,7 +292,32 @@ STEP_UP_REQUIRE_BOTH = config("STEP_UP_REQUIRE_BOTH", default=False, cast=bool)
 # here as Khata/Reports/Settings/Payroll/Owner-Settings modules are built,
 # with no further code changes required in RequiresStepUp itself.
 STEP_UP_PROTECTED_SCOPES = config(
-    "STEP_UP_PROTECTED_SCOPES", default="customers", cast=Csv()
+    # DISABLED (per request): empty by default now, so Customers, Sales,
+    # and Settings no longer prompt for re-authentication at all — the
+    # RequiresStepUp permission checks in apps/customers/views.py,
+    # apps/sales/views.py, and apps/core/views.py all become no-ops
+    # automatically since none of their scopes are in this list (each
+    # already does `"scope" if "scope" in STEP_UP_PROTECTED_SCOPES else
+    # None`). If your local .env file has its own
+    # STEP_UP_PROTECTED_SCOPES= line, remove it or set it to empty too —
+    # an .env value always overrides this default.
+    "STEP_UP_PROTECTED_SCOPES", default="", cast=Csv()
+)
+
+# ---------------------------------------------------------------------------
+# Phase 9 — Owner-Verified Sensitive Actions
+# ---------------------------------------------------------------------------
+# High-risk ERP operations (see apps.accounts.sensitive_actions) require a
+# code emailed to the organization's OWNER, not the person performing the
+# action — these three mirror the Phase 3/5 TTL settings above but govern
+# that separate flow (OwnerActionOTP / OwnerActionRequestView /
+# OwnerActionVerifyView in apps/accounts).
+OWNER_ACTION_OTP_TTL_MINUTES = config("OWNER_ACTION_OTP_TTL_MINUTES", default=10, cast=int)
+# How long a verified owner_verification_token may be presented to the
+# protected endpoint that actually performs the action.
+OWNER_ACTION_TOKEN_TTL_MINUTES = config("OWNER_ACTION_TOKEN_TTL_MINUTES", default=10, cast=int)
+OWNER_ACTION_RESEND_COOLDOWN_SECONDS = config(
+    "OWNER_ACTION_RESEND_COOLDOWN_SECONDS", default=60, cast=int
 )
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,176 @@
+.employee-dialog__error {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.employee-dialog__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.employee-dialog__hint {
+  margin: -8px 0 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.employee-dialog__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+}
+
+.employee-dialog__summary-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.employee-dialog__summary-row--total {
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--surface-border);
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.employee-dialog__summary-row--negative {
+  color: var(--error);
+}
+
+.employee-dialog__advance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.employee-dialog__advance-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  font-size: 13px;
+}
+
+/* Receipt */
+.employee-receipt {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.employee-receipt__header {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.employee-receipt__company {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.employee-receipt__title {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.employee-receipt__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px dashed var(--surface-border);
+  border-bottom: 1px dashed var(--surface-border);
+}
+
+.employee-receipt__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.employee-receipt__row dt {
+  color: var(--text-secondary);
+}
+
+.employee-receipt__row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.employee-receipt__row--total dd {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.employee-receipt__row--deduction dd {
+  color: var(--error);
+}
+
+.employee-receipt__footer {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.employee-receipt__cancelled {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@media print {
+  /* Scoped via body.printing-employee-receipt (toggled by
+     ReceiptDialog.jsx only while it's open) so this never affects
+     printing on any other page. Hides everything on the page, then
+     re-reveals only the receipt itself, positioned at the page origin
+     so it isn't clipped by the modal's own scroll/overflow. */
+  body.printing-employee-receipt * {
+    visibility: hidden;
+  }
+  body.printing-employee-receipt .employee-receipt,
+  body.printing-employee-receipt .employee-receipt * {
+    visibility: visible;
+  }
+  body.printing-employee-receipt .employee-receipt {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    padding: 24px;
+    box-shadow: none;
+    border: none;
+  }
+}

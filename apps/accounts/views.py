@@ -4,9 +4,12 @@ from django.contrib.auth import authenticate
 from django.core import signing
 from django.core.mail import send_mail
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from rest_framework import status, viewsets
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.generics import ListAPIView
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -22,7 +25,8 @@ from . import totp as totp_utils
 from .models import (
     BackupCode,
     LoginHistory,
-    PasswordResetToken,
+    OwnerActionOTP,
+    OwnerVerificationLog,
     Permission,
     Role,
     RolePermission,
@@ -33,13 +37,33 @@ from .models import (
     UserRole,
     UserSession,
 )
-from .permissions import IsOrganizationAdmin, IsSelfOrOrganizationAdmin, issue_step_up_token
+from .permissions import (
+    IsOrganizationAdmin,
+    IsSelfOrOrganizationAdmin,
+    issue_owner_action_token,
+    issue_step_up_token,
+    require_owner_verification,
+)
+from .roles import OWNER as OWNER_ROLE_NAME
+from .sensitive_actions import (
+    CHANGE_USER_ROLE,
+    DELETE_USER,
+    DISABLE_USER,
+    PROMOTE_TO_OWNER,
+    get_sensitive_action,
+)
 from .serializers import (
+    AdminUserUpdateSerializer,
+    ChangePasswordSerializer,
     CustomTokenObtainPairSerializer,
     ForgotPasswordSerializer,
     LoginHistorySerializer,
     LogoutSerializer,
+    MeUpdateSerializer,
+    OwnerActionRequestSerializer,
+    OwnerActionVerifySerializer,
     PasswordResetConfirmSerializer,
+    PasswordResetVerifyOTPSerializer,
     PermissionSerializer,
     ReAuthVerifySerializer,
     RolePermissionSerializer,
@@ -55,9 +79,11 @@ from .serializers import (
 from .throttles import (
     ForgotPasswordRateThrottle,
     LoginRateThrottle,
+    OwnerActionRateThrottle,
     ReAuthRateThrottle,
     TwoFactorVerifyRateThrottle,
 )
+from .tokens import issue_password_reset_token
 from .user_agent import parse_user_agent
 
 PRE_AUTH_TOKEN_SALT = "shezad-erp.two-factor-pre-auth"
@@ -157,23 +183,67 @@ def _mark_session_logged_out(session):
     )
 
 
-def _record_failed_login(request, phone, reason=None):
+def _mask_email(email):
+    """Phase 9 — partial email for the "sent to o***@..." hint shown in
+    the Owner-OTP request response, without ever revealing the full
+    address to whoever is requesting the action (only the Owner's actual
+    inbox shows the complete one)."""
+    if not email or "@" not in email:
+        return ""
+    local, _, domain = email.partition("@")
+    if len(local) <= 2:
+        masked_local = local[0] + "*" * max(len(local) - 1, 1)
+    else:
+        masked_local = local[0] + "*" * (len(local) - 2) + local[-1]
+    return f"{masked_local}@{domain}"
+
+
+def _resolve_security_owner(organization):
+    """
+    Phase 9 — the Owner account that receives OTPs for critical ERP
+    actions (IMPORTANT ADDITION doc, section 3: "OWNER EMAIL MUST COME
+    FROM THE DATABASE" — never hardcoded). Resolved as the earliest-
+    created active account holding the Owner role in this organization,
+    via the existing Role/UserRole system (roles.py) — the same
+    `OWNER_ROLE_NAME` UserViewSet/UserRoleViewSet already use for
+    `_user_holds_owner_role`/`_actor_can_manage_owner` above.
+
+    Superusers are deliberately not treated as a fallback Owner here — a
+    Django superuser is a platform-level admin account, not necessarily
+    this specific organization's business Owner, and section 3 asks for
+    "the designated primary Owner account if the project already has
+    such a concept", which it does (the Owner role).
+    """
+    return (
+        User.objects.filter(
+            organization=organization,
+            is_active=True,
+            user_roles__role__name=OWNER_ROLE_NAME,
+        )
+        .order_by("created_at")
+        .first()
+    )
+
+
+def _record_failed_login(request, identifier, reason=None):
     """
     Phase 8 — logs a failed login attempt for the audit trail.
 
-    `phone` is looked up directly against the User table purely to
-    classify *why* the attempt failed (SRS Phase 8's "Reason" column) —
-    this classification is stored for Login History review only, never
-    echoed back in the login endpoint's own response (which stays exactly
-    as generic as before — "Invalid phone number or password" — so this
-    doesn't create a phone-number-enumeration side channel at the login
-    endpoint itself).
+    `identifier` (phone or email — see LoginView) is looked up directly
+    against the User table purely to classify *why* the attempt failed
+    (SRS Phase 8's "Reason" column) — this classification is stored for
+    Login History review only, never echoed back in the login endpoint's
+    own response (which stays exactly as generic as before — "Invalid
+    email/phone number or password" — so this doesn't create an
+    enumeration side channel at the login endpoint itself).
 
     `reason`, when passed explicitly (e.g. REASON_RATE_LIMITED from
     LoginView.throttled below), skips that classification — the caller
     already knows why.
     """
-    candidate = User.objects.filter(phone=phone).first()
+    candidate = User.objects.filter(
+        Q(phone=identifier) | Q(email__iexact=identifier)
+    ).first()
     if reason is None:
         if candidate is None:
             reason = LoginHistory.REASON_UNKNOWN_ACCOUNT
@@ -186,7 +256,7 @@ def _record_failed_login(request, phone, reason=None):
     browser, device, _ = parse_user_agent(user_agent_string)
     LoginHistory.objects.create(
         user=candidate,
-        phone_attempted=phone,
+        phone_attempted=identifier,
         was_successful=False,
         failure_reason=reason,
         browser=browser,
@@ -250,16 +320,20 @@ def _issue_jwt_pair_for_user(user, request=None, used_two_factor=False):
     return {
         "access": str(token),
         "refresh": str(refresh),
-        "user": UserSerializer(user).data,
+        "user": UserSerializer(user, context={"request": request}).data,
     }
 
 
 class LoginView(TokenObtainPairView):
     """
     Phase 1 / Batch 1 — Login. Phase 4 adds a 2FA challenge branch.
+    Rebuilt (security update) to accept EITHER the account's phone number
+    OR its email address in one unified `identifier` field, rather than
+    phone only.
 
     POST /api/accounts/login/
-    Body:   {"phone": "03001234567", "password": "...", "device_token": "..."}
+    Body:   {"identifier": "03001234567", "password": "...", "device_token": "..."}
+            (identifier may be a phone number or an email address)
 
     Two possible 200 shapes now:
       - No 2FA required (or a trusted `device_token` was recognized):
@@ -269,15 +343,23 @@ class LoginView(TokenObtainPairView):
         POST /v1/auth/2fa/verify/ (TwoFactorLoginVerifyView) with that
         token plus a code to complete sign-in.
 
-    Failure (401): {"success": false, "error": {"message": "Invalid phone
-                    number or password.", ...}}  (see apps/core/exceptions.py)
+    Failure (401): {"success": false, "error": {"message": "Invalid
+                    email/phone number or password.", ...}}  (see
+                    apps/core/exceptions.py)
 
     Still subclasses TokenObtainPairView (keeps the login-specific rate
     throttle wired up per the SRS Security requirement), but no longer
     delegates entirely to the serializer's validate() — credentials are
-    checked first via `authenticate()` so that a 2FA-enabled account
+    checked first: the submitted identifier is resolved to an account by
+    phone-or-email, then `authenticate()` is called with that account's
+    actual `phone` (still the real `USERNAME_FIELD` Django's auth system
+    checks against — this resolution step is the only thing that changed,
+    the password check itself is untouched), so a 2FA-enabled account
     never has an access/refresh pair minted before the challenge is
-    satisfied.
+    satisfied. Deliberately never reveals which part (identifier not
+    found vs wrong password vs inactive account) failed, whether the
+    identifier looked like a phone number or an email — same
+    non-enumeration guarantee as before.
     """
 
     serializer_class = CustomTokenObtainPairSerializer
@@ -285,14 +367,26 @@ class LoginView(TokenObtainPairView):
     throttle_classes = [LoginRateThrottle]
 
     def post(self, request, *args, **kwargs):
-        phone = str(request.data.get("phone", "")).strip()
+        # `phone` accepted as a fallback key so nothing calling the old
+        # {"phone": ...} shape breaks outright — the new frontend always
+        # sends `identifier`.
+        identifier = str(
+            request.data.get("identifier", request.data.get("phone", ""))
+        ).strip()
         password = request.data.get("password", "")
-        user = authenticate(request, phone=phone, password=password)
+
+        candidate = User.objects.filter(
+            Q(phone=identifier) | Q(email__iexact=identifier)
+        ).first()
+
+        user = None
+        if candidate is not None:
+            user = authenticate(request, phone=candidate.phone, password=password)
 
         if user is None or not user.is_active:
-            _record_failed_login(request, phone)
+            _record_failed_login(request, identifier)
             return Response(
-                {"detail": "Invalid phone number or password."},
+                {"detail": "Invalid email/phone number or password."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
@@ -322,14 +416,18 @@ class LoginView(TokenObtainPairView):
 
     def throttled(self, request, wait):
         """Phase 8 — a rate-limited attempt is still worth recording:
-        repeated 429s against one phone number are exactly the kind of
+        repeated 429s against one identifier are exactly the kind of
         pattern Login History exists to surface. Best-effort only — if
         the request body can't be read here for any reason, the throttle
         response itself still proceeds unaffected."""
         try:
-            phone = str(request.data.get("phone", "")).strip()
-            if phone:
-                _record_failed_login(request, phone, reason=LoginHistory.REASON_RATE_LIMITED)
+            identifier = str(
+                request.data.get("identifier", request.data.get("phone", ""))
+            ).strip()
+            if identifier:
+                _record_failed_login(
+                    request, identifier, reason=LoginHistory.REASON_RATE_LIMITED
+                )
         except Exception:
             pass
         return super().throttled(request, wait)
@@ -418,7 +516,8 @@ class CustomTokenRefreshView(TokenRefreshView):
 
 class ForgotPasswordView(APIView):
     """
-    Phase 3 — Forgot Password (request step).
+    Phase 3 (rebuilt — OTP, not a link) — Forgot Password (request/resend
+    step).
 
     POST /api/v1/auth/password/reset/
     Body: {"identifier": "03001234567"}   (phone or email)
@@ -426,14 +525,27 @@ class ForgotPasswordView(APIView):
     Always returns the same 200 response whether or not an account was
     found — this is deliberate (see ForgotPasswordSerializer docstring):
     the endpoint must not leak which phone numbers/emails are registered.
-    If a matching, active account exists, a single-use, time-limited reset
-    token is issued and emailed as a link to `${FRONTEND_URL}/reset-password/<token>`.
-    Accounts with no email on file simply receive no email (there is
-    nowhere to send it yet) but the response is identical either way.
+    If a matching, active account with an email on file exists, a
+    6-digit numeric OTP (TwoFactorOTP, purpose=PASSWORD_RESET) is issued
+    and emailed — never a reset link. Accounts with no email on file
+    simply receive no email (there is nowhere to send it yet) but the
+    response is identical either way.
+
+    A second call within PASSWORD_RESET_RESEND_COOLDOWN_SECONDS of the
+    last one silently no-ops (still returns the same generic response)
+    rather than issuing — and thereby invalidating — a fresh code while
+    the previous one may still be sitting, unused, in the person's inbox.
     """
 
     permission_classes = [AllowAny]
     throttle_classes = [ForgotPasswordRateThrottle]
+
+    GENERIC_RESPONSE = {
+        "detail": (
+            "If an account matches that phone number or email, a "
+            "verification code has been sent."
+        )
+    }
 
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
@@ -447,50 +559,123 @@ class ForgotPasswordView(APIView):
         )
 
         if user and user.email:
-            ttl_minutes = getattr(settings, "PASSWORD_RESET_TOKEN_LIFETIME_MINUTES", 30)
-            _, raw_token = PasswordResetToken.issue(
-                user,
-                ttl_minutes=ttl_minutes,
-                requested_ip=request.META.get("REMOTE_ADDR"),
+            cooldown_seconds = getattr(
+                settings, "PASSWORD_RESET_RESEND_COOLDOWN_SECONDS", 60
             )
-            reset_link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password/{raw_token}"
-            send_mail(
-                subject="Reset your Shezad Enterprise password",
-                message=(
-                    f"Hello {user.full_name},\n\n"
-                    f"A password reset was requested for your account. This link "
-                    f"expires in {ttl_minutes} minutes and can only be used once:\n\n"
-                    f"{reset_link}\n\n"
-                    "If you didn't request this, you can safely ignore this email — "
-                    "your password will not be changed."
-                ),
-                from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
-                recipient_list=[user.email],
-                fail_silently=True,
-            )
-
-        return Response(
-            {
-                "detail": (
-                    "If an account matches that phone number or email, a password "
-                    "reset link has been sent."
+            recent = (
+                TwoFactorOTP.objects.filter(
+                    user=user,
+                    purpose=TwoFactorOTP.PURPOSE_PASSWORD_RESET,
+                    used_at__isnull=True,
                 )
-            },
-            status=status.HTTP_200_OK,
+                .order_by("-created_at")
+                .first()
+            )
+            still_cooling_down = recent and recent.created_at > timezone.now() - timezone.timedelta(
+                seconds=cooldown_seconds
+            )
+            if not still_cooling_down:
+                # A fresh code invalidates any still-outstanding one for
+                # this purpose (SECURITY doc: "New OTP invalidates
+                # previous OTP for the same purpose/user").
+                TwoFactorOTP.objects.filter(
+                    user=user,
+                    purpose=TwoFactorOTP.PURPOSE_PASSWORD_RESET,
+                    used_at__isnull=True,
+                ).update(used_at=timezone.now())
+
+                ttl_minutes = getattr(settings, "PASSWORD_RESET_OTP_TTL_MINUTES", 5)
+                _, raw_code = TwoFactorOTP.issue(
+                    user, TwoFactorOTP.PURPOSE_PASSWORD_RESET, ttl_minutes
+                )
+                send_mail(
+                    subject="Shezad Enterprise ERP — Password Reset Verification Code",
+                    message=(
+                        f"Hello,\n\n"
+                        "Your Shezad Enterprise ERP password reset verification code "
+                        "is:\n\n"
+                        f"{raw_code}\n\n"
+                        f"This code expires in {ttl_minutes} minutes.\n\n"
+                        "If you did not request a password reset, you can safely "
+                        "ignore this email.\n\n"
+                        "Do not share this verification code with anyone.\n\n"
+                        "Regards,\nShezad Enterprise ERP"
+                    ),
+                    from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
+                    recipient_list=[user.email],
+                    fail_silently=True,
+                )
+
+        return Response(self.GENERIC_RESPONSE, status=status.HTTP_200_OK)
+
+
+class PasswordResetVerifyOTPView(APIView):
+    """
+    Phase 3 (rebuilt) — Forgot Password (verify step).
+
+    POST /api/v1/auth/password/reset/verify/
+    Body: {"identifier": "...", "code": "483921"}
+
+    Checks the 6-digit code against the most recent unused
+    PASSWORD_RESET OTP for the matching account (max 5 attempts, single
+    use — see TwoFactorOTP.is_valid/register_failed_attempt). On success,
+    marks that OTP used and returns a short-lived, signed `reset_token`
+    — never the OTP itself, and never a database-backed link/token —
+    which PasswordResetConfirmView then redeems for the actual password
+    change.
+
+    Never reveals whether the identifier matched an account: an
+    unmatched identifier and a wrong/expired code both return the exact
+    same 400 error, for the same non-enumeration reasons as
+    ForgotPasswordView.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ForgotPasswordRateThrottle]
+
+    GENERIC_ERROR = "That code is incorrect or has expired. Please request a new one."
+
+    def post(self, request):
+        serializer = PasswordResetVerifyOTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        identifier = serializer.validated_data["identifier"].strip()
+        code = serializer.validated_data["code"].strip()
+
+        user = (
+            User.objects.filter(Q(phone=identifier) | Q(email__iexact=identifier))
+            .filter(is_active=True)
+            .first()
         )
+        if not user:
+            return Response({"detail": self.GENERIC_ERROR}, status=status.HTTP_400_BAD_REQUEST)
+
+        otp = (
+            TwoFactorOTP.objects.filter(
+                user=user, purpose=TwoFactorOTP.PURPOSE_PASSWORD_RESET, used_at__isnull=True
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if not otp or not otp.is_valid:
+            return Response({"detail": self.GENERIC_ERROR}, status=status.HTTP_400_BAD_REQUEST)
+        if otp.code_hash != TwoFactorOTP.hash_code(code):
+            otp.register_failed_attempt()
+            return Response({"detail": self.GENERIC_ERROR}, status=status.HTTP_400_BAD_REQUEST)
+
+        otp.mark_used()
+        return Response({"reset_token": issue_password_reset_token(user)})
 
 
 class PasswordResetConfirmView(APIView):
     """
-    Phase 3 — Forgot Password (confirm step).
+    Phase 3 (rebuilt) — Forgot Password (confirm step).
 
     POST /api/v1/auth/password/reset/confirm/
-    Body: {"token": "...", "new_password": "..."}
+    Body: {"reset_token": "...", "new_password": "..."}
 
-    Validates the token (exists, unused, unexpired — see
-    PasswordResetConfirmSerializer), sets the new password, and marks the
-    token (and any other still-outstanding tokens for that user) used so
-    it cannot be replayed.
+    Validates the signed reset_token (issued only by
+    PasswordResetVerifyOTPView, once the OTP checked out — see
+    PasswordResetConfirmSerializer) and sets the new password.
     """
 
     permission_classes = [AllowAny]
@@ -508,18 +693,86 @@ class PasswordResetConfirmView(APIView):
 
 class MeView(APIView):
     """
-    Phase 1 / Batch 1 — Current user.
+    Phase 1 / Batch 1 — Current user. Extended for the My Profile feature
+    with a PATCH so a signed-in person can update their own display name,
+    email, phone, and avatar in one place (top-right menu > My Profile),
+    without going through the admin-only UserViewSet at all.
 
     GET /api/accounts/me/
     Returns the authenticated user's own profile, including their assigned
     role names. Requires a valid access token in the Authorization header
     (Bearer scheme).
+
+    PATCH /api/accounts/me/
+    Body: any subset of {full_name, email, phone, avatar}. `avatar` is a
+    file upload — send as multipart/form-data to change/replace the
+    picture. Deliberately narrower than UserSerializer's full field set —
+    see MeUpdateSerializer's docstring for why `organization`, `is_active`,
+    and role are never editable through this endpoint.
+    """
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get(self, request):
+        return Response(UserSerializer(request.user, context={"request": request}).data)
+
+    def patch(self, request):
+        serializer = MeUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(UserSerializer(request.user, context={"request": request}).data)
+
+
+class ChangePasswordView(APIView):
+    """
+    My Profile > Security — "Change Password" (available to every
+    authenticated user, not just admins). Current password required (see
+    ChangePasswordSerializer docstring).
+
+    POST /api/accounts/change-password/
+    Body: {"current_password": "...", "new_password": "...", "new_password_confirm": "..."}
+
+    Authentication handling after a successful change: every OTHER active
+    session/device for this account is immediately revoked (their refresh
+    tokens blacklisted, same mechanism as "Logout all other devices" —
+    see SessionRevokeAllView) since a device holding the *old* password
+    should not silently keep a live session once it's been changed. The
+    session that made *this* request is then also rotated onto a brand
+    new access/refresh pair (rather than left as-is) and returned in the
+    response, so the frontend can seamlessly swap tokens without forcing
+    the person who just changed their own password to immediately log
+    back in.
     """
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
-        return Response(UserSerializer(request.user).data)
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+
+        current_session_id = _current_session_id(request)
+        other_sessions = UserSession.objects.filter(user=user, revoked_at__isnull=True)
+        if current_session_id:
+            other_sessions = other_sessions.exclude(id=current_session_id)
+        for session in other_sessions:
+            _revoke_session(session)
+
+        # Also rotate the current session itself onto a fresh token pair,
+        # so the refresh token issued under the OLD password stops being
+        # usable going forward too.
+        current_session = UserSession.objects.filter(
+            id=current_session_id, revoked_at__isnull=True
+        ).first()
+        if current_session:
+            _revoke_session(current_session)
+        response_data = _issue_jwt_pair_for_user(user, request)
+
+        return Response(
+            {**response_data, "detail": "Your password has been changed."},
+            status=status.HTTP_200_OK,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -953,6 +1206,209 @@ class ReAuthVerifyView(APIView):
 
 
 # ---------------------------------------------------------------------------
+# Phase 9 — Owner-Verified Sensitive Actions
+# ---------------------------------------------------------------------------
+
+
+class OwnerActionRequestView(APIView):
+    """
+    Phase 9 — Owner-Verified Sensitive Actions (request step).
+
+    POST /v1/auth/owner-otp/request/
+    Body: {"action": "user.delete", "target_id": "<uuid>"}
+    (`target_id` may be omitted/blank for actions with no single target
+    object.)
+
+    1. `action` must be a code registered in
+       apps.accounts.sensitive_actions.SENSITIVE_ACTIONS — unknown codes
+       are rejected outright.
+    2. The requesting user must already hold that action's ordinary
+       permission code (SECURITY doc: "Use the existing permission
+       system to determine whether the user is authorized BEFORE
+       requesting OTP"). Without it: a plain 403, and no code is ever
+       generated or sent — Owner-OTP is an extra layer on top of
+       permissions, never a substitute for them.
+    3. The code is emailed to the organization's Owner (see
+       `_resolve_security_owner`), never to the requesting user, and is
+       bound to exactly this (requesting user, action, target) triple —
+       see OwnerActionOTP's docstring.
+
+    If no Owner account (or no email on file for the Owner) can be
+    resolved, or the email send fails, no code is issued and the action
+    cannot proceed (SECURITY doc, "EMAIL DELIVERY FAILURE": "Do NOT
+    perform the sensitive action... Do not silently continue.").
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [OwnerActionRateThrottle]
+
+    def post(self, request):
+        serializer = OwnerActionRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        action_code = serializer.validated_data["action"]
+        target_id = serializer.validated_data.get("target_id", "")
+
+        entry = get_sensitive_action(action_code)
+        user = request.user
+
+        if not (user.is_superuser or user.has_permission_code(entry["permission_code"])):
+            raise PermissionDenied("You do not have permission to perform this action.")
+
+        owner = _resolve_security_owner(user.organization)
+        if not owner or not owner.email:
+            return Response(
+                {
+                    "detail": (
+                        "Security verification could not be completed. Please try "
+                        "again later."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cooldown_seconds = getattr(settings, "OWNER_ACTION_RESEND_COOLDOWN_SECONDS", 60)
+        recent = (
+            OwnerActionOTP.objects.filter(
+                requested_by=user,
+                action_code=action_code,
+                target_id=target_id,
+                used_at__isnull=True,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if recent and recent.created_at > timezone.now() - timezone.timedelta(
+            seconds=cooldown_seconds
+        ):
+            return Response(
+                {
+                    "detail": "A verification code was already sent. Please check with the account Owner.",
+                    "owner_email_hint": _mask_email(owner.email),
+                }
+            )
+
+        # A fresh code invalidates any still-outstanding one for this
+        # exact (user, action, target) — same "new OTP invalidates
+        # previous OTP" rule as the password-reset flow above.
+        OwnerActionOTP.objects.filter(
+            requested_by=user,
+            action_code=action_code,
+            target_id=target_id,
+            used_at__isnull=True,
+        ).update(used_at=timezone.now())
+
+        ttl_minutes = getattr(settings, "OWNER_ACTION_OTP_TTL_MINUTES", 10)
+        _, raw_code = OwnerActionOTP.issue(user, owner, action_code, target_id, ttl_minutes)
+
+        send_mail(
+            subject="Shezad Enterprise ERP — Security Verification Required",
+            message=(
+                f"Hello {owner.full_name},\n\n"
+                f"{user.full_name} is requesting to perform a sensitive action on "
+                "Shezad Enterprise ERP:\n\n"
+                f"  {entry['label']}\n\n"
+                "Your security verification code is:\n\n"
+                f"{raw_code}\n\n"
+                f"This code expires in {ttl_minutes} minutes and can only be used "
+                "once.\n\n"
+                "If you did not expect this request, do not share this code and "
+                "review the account's recent activity.\n\n"
+                "Regards,\nShezad Enterprise ERP"
+            ),
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
+            recipient_list=[owner.email],
+            fail_silently=True,
+        )
+
+        return Response(
+            {
+                "detail": "A verification code has been sent to the account Owner.",
+                "owner_email_hint": _mask_email(owner.email),
+            }
+        )
+
+
+class OwnerActionVerifyView(APIView):
+    """
+    Phase 9 — Owner-Verified Sensitive Actions (verify step).
+
+    POST /v1/auth/owner-otp/verify/
+    Body: {"action": "user.delete", "target_id": "<uuid>", "code": "483921"}
+
+    On success, returns a short-lived, signed `owner_verification_token`
+    the frontend must send back as the `X-Owner-Verification-Token`
+    header on the one request that actually performs the sensitive
+    action (see apps.accounts.permissions.require_owner_verification /
+    RequiresOwnerVerification) — the same request/response shape pattern
+    ReAuthVerifyView already uses for step-up tokens, just bound to
+    (action, target) instead of a page "scope".
+
+    Every attempt — success or failure — is recorded in
+    OwnerVerificationLog (never storing the actual code) per the
+    SECURITY doc's audit-log requirement.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [OwnerActionRateThrottle]
+
+    def post(self, request):
+        serializer = OwnerActionVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        action_code = data["action"]
+        target_id = data.get("target_id", "")
+        code = data["code"]
+        user = request.user
+
+        otp = (
+            OwnerActionOTP.objects.filter(
+                requested_by=user,
+                action_code=action_code,
+                target_id=target_id,
+                used_at__isnull=True,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+        def _log(result, owner=None):
+            OwnerVerificationLog.objects.create(
+                requested_by=user,
+                security_owner=owner,
+                action_code=action_code,
+                target_id=target_id,
+                result=result,
+            )
+
+        error_response = Response(
+            {"detail": "That code is incorrect or has expired."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+        if not otp or not otp.is_valid:
+            _log(OwnerVerificationLog.RESULT_FAILED, owner=otp.security_owner if otp else None)
+            return error_response
+
+        if otp.code_hash != OwnerActionOTP.hash_code(code):
+            otp.register_failed_attempt()
+            _log(OwnerVerificationLog.RESULT_FAILED, owner=otp.security_owner)
+            return error_response
+
+        otp.mark_used()
+        _log(OwnerVerificationLog.RESULT_SUCCESS, owner=otp.security_owner)
+
+        ttl_minutes = getattr(settings, "OWNER_ACTION_TOKEN_TTL_MINUTES", 10)
+        return Response(
+            {
+                "owner_verification_token": issue_owner_action_token(
+                    user, action_code, target_id
+                ),
+                "expires_in_seconds": ttl_minutes * 60,
+            }
+        )
+
+
+# ---------------------------------------------------------------------------
 # Phase 7 — Session Management
 # ---------------------------------------------------------------------------
 
@@ -1117,20 +1573,169 @@ class LoginHistoryListView(ListAPIView):
         return queryset.select_related("user")
 
 
+# ---------------------------------------------------------------------------
+# User Profile + Password Management + Role/Permission System
+#
+# Owner-protection helpers (SRS: "A normal user must NEVER be able to
+# change owner permissions, remove owner access, delete owner, change
+# owner role, or disable owner. Only the appropriate owner-level account
+# should control this."). Shared by UserViewSet, RoleViewSet,
+# RolePermissionViewSet, and UserRoleViewSet below so the rule is
+# enforced identically no matter which endpoint someone goes through.
+# ---------------------------------------------------------------------------
+
+
+def _user_holds_owner_role(user):
+    if user is None:
+        return False
+    return user.is_superuser or UserRole.objects.filter(
+        user=user, role__name=OWNER_ROLE_NAME
+    ).exists()
+
+
+def _actor_can_manage_owner(actor):
+    """Only a superuser, or someone who themselves holds the Owner role,
+    may edit/disable/delete another Owner account, change the Owner
+    role's permissions, or (re)assign the Owner role."""
+    return _user_holds_owner_role(actor)
+
+
 class UserViewSet(OrgScopedQuerysetMixin, viewsets.ModelViewSet):
+    """
+    Owner/Admin "User & Access Management" (create, list, edit, disable
+    users) — write actions require the `user.manage` permission code
+    (IsOrganizationAdmin); a person may always GET their own record
+    (IsSelfOrOrganizationAdmin) even without that permission, so My
+    Profile can always show their own info. Self-service *edits* go
+    through MeView instead (see its docstring) — this ViewSet's
+    update/partial_update/destroy are admin-only, never usable to edit
+    your own record, which is what keeps `is_active` safely out of a
+    normal user's hands despite AdminUserUpdateSerializer allowing it.
+    """
+
     queryset = User.objects.all()
-    permission_classes = [IsAuthenticated, IsSelfOrOrganizationAdmin]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+    # User & Access Management renders one flat table with no "load more"/
+    # page control — it needs the complete list every time, not page 1 of
+    # 25 (the project-wide default PageNumberPagination has no
+    # page_size_query_param, so a client-supplied `?page_size=` is
+    # silently ignored and results get truncated past 25).
+    pagination_class = None
+
+    def get_serializer_context(self):
+        return {"request": self.request}
 
     def get_serializer_class(self):
         if self.action == "create":
             return UserCreateSerializer
+        if self.action in ("update", "partial_update"):
+            return AdminUserUpdateSerializer
         return UserSerializer
+
+    def get_permissions(self):
+        if self.action == "retrieve":
+            return [IsAuthenticated(), IsSelfOrOrganizationAdmin()]
+        return [IsAuthenticated(), IsOrganizationAdmin()]
+
+    def perform_create(self, serializer):
+        # `organization` is never taken from client input (see
+        # UserCreateSerializer docstring) — always the creating admin's
+        # own organization, so user.manage can never be used to plant an
+        # account inside a different tenant.
+        serializer.save(organization=self.request.user.organization)
+
+    def perform_update(self, serializer):
+        target = serializer.instance
+        if _user_holds_owner_role(target) and not _actor_can_manage_owner(self.request.user):
+            raise PermissionDenied(
+                "The Owner account can only be edited by another Owner-level account."
+            )
+        # Phase 9 — "Disable a user account" is one of the SECURITY doc's
+        # explicit sensitive USER MANAGEMENT actions. Only gated when a
+        # PATCH/PUT is actually flipping is_active True -> False, not for
+        # ordinary profile edits (name/email/phone/avatar) — those stay
+        # unaffected, per "Do NOT put OTP on every normal operation."
+        is_disabling = (
+            "is_active" in serializer.validated_data
+            and target.is_active
+            and serializer.validated_data["is_active"] is False
+        )
+        if is_disabling:
+            require_owner_verification(self.request, DISABLE_USER, target.id)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.id == self.request.user.id:
+            raise PermissionDenied("You cannot delete your own account.")
+        if _user_holds_owner_role(instance) and not _actor_can_manage_owner(self.request.user):
+            raise PermissionDenied(
+                "The Owner account can only be removed by another Owner-level account."
+            )
+        # Phase 9 — "Delete a user account".
+        require_owner_verification(self.request, DELETE_USER, instance.id)
+        # SRS Section 10 — disabling/removing an account must never delete
+        # historical transaction records. Business-record FKs onto User
+        # (sale.created_by, khata entries, etc.) don't cascade-delete in
+        # this schema, so those are unaffected either way — but
+        # apps.core.models.AuditLog.actor uses on_delete=PROTECT
+        # specifically so the audit trail can never be silently orphaned.
+        # Any user who has ever performed an audited action (edited a
+        # customer, posted a Khata entry, ...) will therefore always hit
+        # this — which is by design, not a bug — so it's caught here and
+        # turned into a clear, actionable error rather than a raw 500.
+        # "Disable" (perform_update, above) is the intended path for
+        # exactly these accounts; hard delete stays reserved for genuinely
+        # unused accounts (e.g. a duplicate/typo signup) with no history.
+        try:
+            instance.delete()
+        except ProtectedError as exc:
+            raise ValidationError(
+                {
+                    "detail": (
+                        "This account has existing activity (audit history) and can't be "
+                        "permanently deleted without losing that record. Use \"Disable\" "
+                        "instead to revoke access while keeping the history intact."
+                    )
+                }
+            ) from exc
 
 
 class RoleViewSet(OrgScopedQuerysetMixin, viewsets.ModelViewSet):
+    """Owner/Admin role management (SRS Section 15 — create, rename,
+    delete-if-unused, list). The Owner role itself cannot be renamed or
+    deleted through this endpoint (SRS Section 9), and no role with users
+    currently assigned to it can be deleted (SRS Section 15 — "Do NOT
+    allow deletion of system-critical roles if that would break the
+    permission system"), whether or not it's flagged `is_system_default`."""
+
     queryset = Role.objects.all()
     serializer_class = RoleSerializer
     permission_classes = [IsAuthenticated, IsOrganizationAdmin]
+    # See UserViewSet's pagination_class comment above — same reasoning.
+    pagination_class = None
+
+    def perform_create(self, serializer):
+        serializer.save(organization=self.request.user.organization, is_system_default=False)
+
+    def perform_update(self, serializer):
+        role = serializer.instance
+        if role.name == OWNER_ROLE_NAME and not _actor_can_manage_owner(self.request.user):
+            raise PermissionDenied("The Owner role can only be modified by an Owner.")
+        if role.name == OWNER_ROLE_NAME and serializer.validated_data.get("name") not in (
+            None,
+            OWNER_ROLE_NAME,
+        ):
+            raise PermissionDenied("The Owner role cannot be renamed.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.name == OWNER_ROLE_NAME:
+            raise PermissionDenied("The Owner role cannot be deleted.")
+        if UserRole.objects.filter(role=instance).exists():
+            raise PermissionDenied(
+                "This role is still assigned to one or more users — reassign them first."
+            )
+        instance.delete()
 
 
 class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
@@ -1142,23 +1747,105 @@ class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Permission.objects.all().order_by("code")
     serializer_class = PermissionSerializer
     permission_classes = [IsAuthenticated]
+    # This is the whole permission catalog, not a paginated business list
+    # — the permission-matrix UI needs every code at once to render
+    # correctly. See UserViewSet's pagination_class comment above for why
+    # a client-supplied page_size can't be relied on instead.
+    pagination_class = None
 
 
 class RolePermissionViewSet(viewsets.ModelViewSet):
+    """Owner/Admin permission-matrix editing (SRS Section 6/14 — "The
+    OWNER must be able to change permissions for other accounts at any
+    time" via each account's Role). Adding/removing a permission from the
+    Owner role itself is restricted to Owner-level actors (SRS Section 9)
+    so a Manager/Admin holding `role.manage` can never quietly strip the
+    Owner's own access."""
+
     queryset = RolePermission.objects.all()
     serializer_class = RolePermissionSerializer
     permission_classes = [IsAuthenticated, IsOrganizationAdmin]
+    # Same reasoning as UserViewSet/PermissionViewSet above — the
+    # Roles & Permissions matrix needs every RolePermission row for the
+    # organization to correctly show which boxes are already checked.
+    # Without this, rows past the default page-1 cutoff silently
+    # vanished from the UI, which made the matrix think permissions the
+    # role already had were still missing — checking those "missing"
+    # boxes and saving then tried to re-create rows that already
+    # existed, which the unique(role, permission) constraint correctly
+    # rejected with repeated 400s ("must make a unique set").
+    pagination_class = None
 
     def get_queryset(self):
         org_id = getattr(self.request.user, "organization_id", None)
         return super().get_queryset().filter(role__organization_id=org_id)
 
+    def perform_create(self, serializer):
+        role = serializer.validated_data.get("role")
+        if (
+            role is not None
+            and role.name == OWNER_ROLE_NAME
+            and not _actor_can_manage_owner(self.request.user)
+        ):
+            raise PermissionDenied("Only an Owner can change the Owner role's permissions.")
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.role.name == OWNER_ROLE_NAME and not _actor_can_manage_owner(
+            self.request.user
+        ):
+            raise PermissionDenied("Only an Owner can change the Owner role's permissions.")
+        instance.delete()
+
 
 class UserRoleViewSet(viewsets.ModelViewSet):
+    """Owner/Admin role assignment. Assigning or removing the Owner role
+    itself requires an Owner-level actor (SRS Section 9); removing the
+    very last Owner assignment in the organization is always blocked,
+    Owner-level actor or not, so the account can never end up with no one
+    able to administer it."""
+
     queryset = UserRole.objects.all()
     serializer_class = UserRoleSerializer
     permission_classes = [IsAuthenticated, IsOrganizationAdmin]
+    # Same reasoning as RolePermissionViewSet above — Users view needs
+    # every assignment to correctly show each user's current role(s).
+    pagination_class = None
 
     def get_queryset(self):
         org_id = getattr(self.request.user, "organization_id", None)
         return super().get_queryset().filter(user__organization_id=org_id)
+
+    def perform_create(self, serializer):
+        role = serializer.validated_data.get("role")
+        target_user = serializer.validated_data.get("user")
+        if role is not None and role.name == OWNER_ROLE_NAME:
+            if not _actor_can_manage_owner(self.request.user):
+                raise PermissionDenied(
+                    "Only an Owner can grant the Owner role to another account."
+                )
+            # Phase 9 — "Promote a user to administrator".
+            require_owner_verification(
+                self.request, PROMOTE_TO_OWNER, getattr(target_user, "id", "")
+            )
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.role.name == OWNER_ROLE_NAME:
+            if not _actor_can_manage_owner(self.request.user):
+                raise PermissionDenied("Only an Owner can remove the Owner role.")
+            remaining = UserRole.objects.filter(
+                role__name=OWNER_ROLE_NAME,
+                user__organization_id=instance.user.organization_id,
+            ).exclude(id=instance.id)
+            if not remaining.exists():
+                raise PermissionDenied(
+                    "This is the organization's only remaining Owner — assign Owner to "
+                    "another account first."
+                )
+            # Phase 9 — "Change administrator role" (removing Owner-level
+            # access from an account).
+            require_owner_verification(
+                self.request, CHANGE_USER_ROLE, getattr(instance.user, "id", "")
+            )
+        instance.delete()

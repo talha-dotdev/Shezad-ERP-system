@@ -2,13 +2,34 @@
   margin-bottom: 28px;
 }
 
+/* Headline row: wide Sales vs Purchases chart + Inventory by Category
+   donut side by side, like the reference dashboard's top two panels. */
+.charts-section__headline-grid {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 900px) {
+  .charts-section__headline-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .charts-section__grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 900px) {
+  .charts-section__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
   .charts-section__grid {
     grid-template-columns: 1fr;
   }

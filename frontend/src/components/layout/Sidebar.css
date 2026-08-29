@@ -1,13 +1,13 @@
 .sidebar {
   display: flex;
   flex-direction: column;
-  width: 264px;
+  width: var(--sidebar-width);
   height: 100vh;
   position: fixed;
   top: 0;
   left: 0;
-  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-dark) 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, var(--sidebar-bg) 0%, #060a14 100%);
+  border-right: 1px solid var(--sidebar-border);
   z-index: 40;
   transform: translateX(-100%);
   transition: transform 0.22s var(--ease), width 0.2s var(--ease);
@@ -18,17 +18,25 @@
   box-shadow: var(--shadow-lg);
 }
 
-/* Desktop: sidebar is always visible and part of normal layout flow. */
+/* Desktop: sidebar is always visible, pinned to the viewport with
+   position: fixed (not sticky). Sticky only fixes the vertical axis
+   within its scrolling ancestor — if any page content ever forces the
+   whole document to scroll horizontally (e.g. a wide table on a
+   narrower viewport), a sticky sidebar drifts sideways with it. Fixed
+   pins it to the viewport on both axes regardless of what the content
+   area does, expanded or collapsed. The content area (DashboardLayout.css
+   .dashboard-shell__main) reserves the matching margin-left so nothing
+   overlaps. */
 @media (min-width: 1024px) {
   .sidebar {
-    position: sticky;
+    position: fixed;
     transform: none;
     box-shadow: none;
     flex-shrink: 0;
   }
 
   .sidebar--collapsed {
-    width: 76px;
+    width: var(--sidebar-width-collapsed);
   }
 }
 
@@ -39,6 +47,15 @@
   padding: 22px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   min-height: 82px;
+  /* The collapse toggle becomes position:absolute below (collapsed
+     state) — without this, its containing block falls back to whatever
+     positioned ancestor it finds (here, .sidebar itself), which still
+     happens to compute a plausible spot but is fragile: it makes the
+     toggle's position depend on the outer <nav>'s own box model instead
+     of the brand row it visually belongs to. Anchoring it explicitly to
+     .sidebar__brand keeps it pinned to the right edge of the collapsed
+     76px rail, never drifting relative to the sidebar's own width. */
+  position: relative;
 }
 
 .sidebar__brand-mark {
@@ -49,13 +66,29 @@
   height: 40px;
   flex-shrink: 0;
   border-radius: var(--radius-sm);
-  background: rgba(14, 165, 196, 0.18);
-  color: #6fe0f5;
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--sidebar-bg-active);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.02em;
-  box-shadow: inset 0 0 0 1px rgba(111, 224, 245, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.3);
+}
+
+/* Logo fix (Issue 3): uploaded company logo replaces the "SE" mark —
+   same 40px box on both expanded and collapsed rails, image never
+   stretched/distorted (object-fit: contain preserves aspect ratio). */
+.sidebar__brand-mark--logo {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.sidebar__brand-mark--logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .sidebar__brand-text {
@@ -101,9 +134,9 @@
 }
 
 .sidebar__collapse-toggle:hover {
-  background: rgba(14, 165, 196, 0.22);
+  background: rgba(16, 185, 129, 0.2);
   color: #fff;
-  border-color: rgba(111, 224, 245, 0.4);
+  border-color: rgba(16, 185, 129, 0.4);
 }
 
 .sidebar__collapse-icon {
@@ -141,20 +174,69 @@
   position: absolute;
   top: 18px;
   right: -12px;
-  background: var(--primary);
+  background: var(--sidebar-bg);
   border-color: rgba(255, 255, 255, 0.2);
 }
 
 .sidebar__nav {
-  list-style: none;
-  margin: 0;
-  padding: 14px 12px;
+  padding: 10px 12px 14px;
   flex: 1;
   overflow-y: auto;
-  overflow-x: visible;
+  /* Fix (collapsed sidebar horizontal scrollbar/"shifts right" bug):
+     this must NOT be `visible`. Per the CSS overflow spec, pairing
+     overflow-y: auto with overflow-x: visible forces the browser to
+     compute overflow-x as `auto` too — a box can't scroll on one axis
+     while freely overflowing on the other. That silently turned every
+     hover tooltip (previously a child of this element, positioned via
+     `left: calc(100% + 10px)` — see .sidebar__tooltip below) into
+     scrollable content far wider than the ~76px collapsed rail, which
+     is exactly the phantom horizontal scrollbar reported. Tooltips are
+     now portaled straight onto <body> (see Sidebar.jsx CollapsedTooltip)
+     so they never live inside this element at all — overflow-x: hidden
+     here is now just a plain, harmless clip for anything that
+     genuinely doesn't fit, with no scrollbar ever appearing. */
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+}
+
+/* Section groups (Overview / Management / Transactions / Inventory /
+   Analytics / System) — purely a visual grouping of the same nav items,
+   no routes or permissions changed. */
+.sidebar__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar__group-label {
+  margin: 14px 12px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.32);
+  transition: opacity 0.12s var(--ease);
+}
+
+.sidebar__group:first-child .sidebar__group-label {
+  margin-top: 4px;
+}
+
+.sidebar--collapsed .sidebar__group-label {
+  opacity: 0;
+  height: 0;
+  margin: 6px 0;
+  overflow: hidden;
+}
+
+.sidebar__group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .sidebar__nav-link {
@@ -181,11 +263,13 @@
   color: #fff;
 }
 
+/* Subtle highlighted background rather than a solid block of color —
+   matches the reference screenshots (soft accent tint + left rail),
+   not a bright full-color pill. */
 .sidebar__nav-link--active {
-  background: rgba(255, 255, 255, 0.97);
-  color: var(--primary-dark);
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
   font-weight: 600;
-  box-shadow: var(--shadow-sm);
 }
 
 .sidebar__nav-link--active::before {
@@ -194,10 +278,10 @@
   left: -12px;
   top: 50%;
   transform: translateY(-50%);
-  width: 4px;
-  height: 20px;
+  width: 3px;
+  height: 18px;
   border-radius: 0 4px 4px 0;
-  background: var(--accent);
+  background: var(--sidebar-bg-active);
 }
 
 @media (min-width: 1024px) {
@@ -207,7 +291,7 @@
 }
 
 .sidebar__nav-link--active .sidebar__nav-icon {
-  color: var(--accent);
+  color: var(--sidebar-bg-active);
 }
 
 .sidebar__nav-icon {
@@ -239,13 +323,19 @@
   display: none;
 }
 
-/* Tooltip shown next to icon-only items when the sidebar is collapsed */
+/* Tooltip shown next to icon-only items when the sidebar is collapsed.
+   Rendered via a React portal straight onto <body> (see Sidebar.jsx
+   CollapsedTooltip) and positioned with `fixed` + inline top/left from
+   the hovered link's own getBoundingClientRect() — NOT a descendant of
+   `.sidebar__nav` anymore, so it can never be counted as that element's
+   scrollable content (see the overflow-x note on .sidebar__nav above).
+   Kept always "shown" here since visibility is now controlled by
+   whether React renders it at all (on hover/focus), not by CSS
+   opacity/hover. */
 .sidebar__tooltip {
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 50%;
+  position: fixed;
   transform: translateY(-50%);
-  background: var(--primary-dark);
+  background: var(--sidebar-bg);
   color: #fff;
   font-size: 12px;
   font-weight: 500;
@@ -253,19 +343,13 @@
   border-radius: var(--radius-sm);
   white-space: nowrap;
   box-shadow: var(--shadow-md);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s var(--ease);
-  z-index: 50;
-}
-
-.sidebar__nav-link:hover .sidebar__tooltip {
-  opacity: 1;
+  z-index: 60;
 }
 
 .sidebar__footer {
   padding: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--sidebar-border);
 }
 
 .sidebar__logout:hover {

@@ -1,0 +1,27 @@
+.reports-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--surface-border);
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.reports-tabs__tab {
+  padding: 10px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+
+.reports-tabs__tab--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.reports-tabs__tab:hover:not(.reports-tabs__tab--active) {
+  color: var(--text-primary);
+}

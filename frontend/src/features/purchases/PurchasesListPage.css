@@ -1,0 +1,288 @@
+.purchases-page {
+  max-width: 1440px;
+}
+
+.purchases-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.purchases-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.purchases-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.purchases-page__header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.purchases-page__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.purchases-page__toolbar .search-box {
+  max-width: 340px;
+  flex: 1 1 240px;
+}
+
+.purchases-page__filter {
+  width: auto;
+  min-width: 170px;
+}
+
+.purchases-page__date {
+  width: auto;
+}
+
+.purchases-page__date-sep {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.purchases-page__status-tabs {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+  flex-wrap: wrap;
+}
+
+.purchases-page__status-tab {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.purchases-page__status-tab--active {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, 0.08));
+}
+
+.purchases-page__table-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md, 10px);
+  overflow: hidden;
+}
+
+.purchases-page__error {
+  padding: 16px 20px;
+  color: var(--danger, #d9463c);
+  font-size: 13.5px;
+}
+
+.purchases-page__loading {
+  padding: 8px 20px;
+}
+
+.purchases-page__skeleton-row {
+  height: 44px;
+  margin: 10px 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-alt) 25%, var(--surface-border) 37%, var(--surface-alt) 63%);
+  background-size: 400% 100%;
+  animation: purchases-page-shimmer 1.4s ease infinite;
+}
+
+@keyframes purchases-page-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+.purchases-page__table-wrap {
+  overflow-x: auto;
+}
+
+.purchases-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.purchases-page__table th,
+.purchases-page__table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.purchases-page__table th {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.purchases-page__sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.purchases-page__sort-icon {
+  font-size: 11px;
+}
+
+.purchases-page__name-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.purchases-page__name-link:hover {
+  text-decoration: underline;
+}
+
+.purchases-page__col-actions {
+  text-align: right;
+}
+
+.purchases-page__row-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ================= Responsive: tablet =================
+   Table stays a table but tightens up — most 768–1024px viewports still
+   fit it without horizontal scroll. */
+@media (max-width: 1024px) {
+  .purchases-page__table {
+    font-size: 12.5px;
+  }
+
+  .purchases-page__table tbody td,
+  .purchases-page__table thead th {
+    padding: 10px;
+  }
+}
+
+/* ================= Responsive: mobile card transform =================
+   Same CSS-only "data-label" card technique used across Stock / Customers
+   / Suppliers / Employees / Sales, replacing the old inline "Label: value"
+   list rows for a consistent look everywhere in the app. */
+@media (max-width: 640px) {
+  .purchases-page__toolbar .search-box {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+  .purchases-page__table-card {
+    padding: 14px;
+  }
+
+  .purchases-page__table-wrap {
+    overflow-x: visible;
+    border: none;
+  }
+
+  .purchases-page__table {
+    display: block;
+  }
+
+  .purchases-page__table thead {
+    display: none;
+  }
+
+  .purchases-page__table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .purchases-page__table tbody tr {
+    display: block;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 4px 0;
+  }
+
+  .purchases-page__table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px dashed var(--surface-border);
+    white-space: normal;
+    text-align: right;
+  }
+
+  .purchases-page__table tbody tr td:last-child {
+    border-bottom: none;
+  }
+
+  .purchases-page__table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* Purchase number acts as the card's title */
+  .purchases-page__table tbody td[data-label="Purchase #"] {
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--surface-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .purchases-page__table tbody td[data-label="Purchase #"]::before {
+    display: none;
+  }
+
+  .purchases-page__table tbody td[data-label="Purchase #"] .purchases-page__name-link {
+    font-size: 14.5px;
+  }
+
+  .purchases-page__col-actions {
+    text-align: left;
+  }
+
+  .purchases-page__row-actions {
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+}

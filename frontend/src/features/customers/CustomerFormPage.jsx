@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { createCustomer, getCustomer, updateCustomer } from "../../api/customersService.js";
 import { getApiErrorMessage, getApiFieldErrors } from "../../utils/apiError.js";
+import useDraftAutosave from "../../hooks/useDraftAutosave.js";
+import DraftsPanel from "../../components/drafts/DraftsPanel.jsx";
+import { useToast } from "../../context/ToastContext.jsx";
 import "./CustomerFormPage.css";
 
 const EMPTY_FORM = {
@@ -63,6 +66,7 @@ export default function CustomerFormPage() {
   const { id } = useParams();
   const isEditMode = Boolean(id);
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [customerCode, setCustomerCode] = useState("");
@@ -77,7 +81,7 @@ export default function CustomerFormPage() {
     try {
       const customer = await getCustomer(id);
       setCustomerCode(customer.customer_code || "");
-      setForm({
+      const loadedForm = {
         name: customer.name || "",
         customer_type: customer.customer_type || "individual",
         company_name: customer.company_name || "",
@@ -98,7 +102,13 @@ export default function CustomerFormPage() {
         opening_balance: String(customer.opening_balance ?? "0"),
         opening_balance_type: customer.opening_balance_type || "receivable",
         notes: customer.notes || "",
-      });
+      };
+      setForm(loadedForm);
+      // Pre-handover fix (Problem 4) — the just-LOADED record is this
+      // edit form's "nothing changed yet" baseline (as opposed to
+      // EMPTY_FORM, which is only right for the create case) — see
+      // isDraftDirty below.
+      baselineFormRef.current = loadedForm;
     } catch (err) {
       setFormError(getApiErrorMessage(err, "Couldn't load this customer."));
     } finally {
@@ -109,6 +119,34 @@ export default function CustomerFormPage() {
   useEffect(() => {
     if (isEditMode) loadCustomer();
   }, [isEditMode, loadCustomer]);
+
+  // Pre-handover fix (Problem 4) — draft autosave for BOTH "Add
+  // Customer" and "Edit Customer" (the doc explicitly lists "Add/Edit
+  // Customer" as needing drafts, unlike Sales/Purchases which the doc
+  // only shows a create-form example for). `formType`/`recordId`
+  // together distinguish a brand-new-customer draft from a
+  // resuming-an-edit-of-customer-X draft, so DraftsPanel below only
+  // ever offers to continue the right one.
+  const baselineFormRef = useRef(EMPTY_FORM);
+  const draftFormType = isEditMode ? "edit_customer" : "new_customer";
+  const isDraftDirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(baselineFormRef.current),
+    [form]
+  );
+  const draft = useDraftAutosave({
+    module: "customers",
+    formType: draftFormType,
+    recordId: isEditMode ? id : "",
+    title: form.name || form.company_name || "New customer",
+    data: { form },
+    isDirty: isDraftDirty,
+    enabled: !isLoading,
+  });
+
+  function handleContinueDraft(pickedDraft) {
+    if (pickedDraft.data?.form) setForm(pickedDraft.data.form);
+    draft.resumeFrom(pickedDraft);
+  }
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -135,9 +173,15 @@ export default function CustomerFormPage() {
 
     try {
       const saved = isEditMode ? await updateCustomer(id, payload) : await createCustomer(payload);
+      // Pre-handover fix (Problem 4) — only reached once the save
+      // actually succeeds; a failed save leaves the draft untouched.
+      await draft.discard();
+      showToast(isEditMode ? "Customer updated." : "Customer created.");
       navigate(`/customers/${saved.id}`);
     } catch (err) {
-      setFormError(getApiErrorMessage(err, "Couldn't save this customer."));
+      const message = getApiErrorMessage(err, "Couldn't save this customer.");
+      setFormError(message);
+      showToast(message, { variant: "error" });
       const apiFieldErrors = getApiFieldErrors(err);
       if (apiFieldErrors) {
         const flattened = {};
@@ -172,6 +216,13 @@ export default function CustomerFormPage() {
           <span className="customer-form-page__code-badge">{customerCode}</span>
         )}
       </div>
+
+      <DraftsPanel
+        module="customers"
+        formType={draftFormType}
+        recordId={isEditMode ? id : ""}
+        onContinue={handleContinueDraft}
+      />
 
       <form className="customer-form-page__card" onSubmit={handleSubmit} noValidate>
         {formError && <p className="customer-form-page__form-error">{formError}</p>}
@@ -503,7 +554,7 @@ export default function CustomerFormPage() {
           >
             Cancel
           </button>
-          <button type="submit" className="btn btn--primary" disabled={isSaving}>
+          <button type="submit" className="btn btn--primary btn--form-submit" disabled={isSaving}>
             {isSaving ? "Saving..." : isEditMode ? "Save Changes" : "Add Customer"}
           </button>
         </div>

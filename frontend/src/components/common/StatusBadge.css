@@ -28,7 +28,24 @@
   background: var(--accent-soft);
 }
 
+.status-pill--primary {
+  color: var(--accent);
+  background: var(--primary-soft);
+}
+
+.status-pill--info {
+  color: var(--info);
+  background: var(--info-soft);
+}
+
+.status-pill--violet {
+  color: var(--violet);
+  background: var(--violet-soft);
+}
+
 .status-pill--neutral {
   color: var(--text-secondary);
   background: var(--surface-alt);
 }
+
+

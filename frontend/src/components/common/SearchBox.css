@@ -5,6 +5,7 @@
   padding: 9px 12px;
   background: var(--surface-alt);
   border: 1px solid var(--surface-border);
+  position: relative;
   border-radius: var(--radius-sm);
   min-width: 0;
   flex: 1;

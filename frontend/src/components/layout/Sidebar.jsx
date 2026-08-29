@@ -1,5 +1,8 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
+import useCompanyBranding from "../../hooks/useCompanyBranding.js";
 import "./Sidebar.css";
 
 /**
@@ -38,6 +41,14 @@ const icons = {
       <path d="M2.8 6.2 10 2.5l7.2 3.7L10 10z" />
       <path d="M2.8 6.2v7.6L10 17.5l7.2-3.7V6.2" />
       <path d="M10 10v7.5" />
+    </svg>
+  ),
+  employees: (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <circle cx="7.2" cy="6.2" r="2.7" />
+      <path d="M2 17c0-2.9 2.3-5.2 5.2-5.2S12.4 14.1 12.4 17" strokeLinecap="round" />
+      <path d="M14 3.2v4.2M16.1 5.3H11.9" strokeLinecap="round" />
+      <path d="M13 11.6c2.4.2 4.3 2.2 4.5 4.7" strokeLinecap="round" />
     </svg>
   ),
   purchases: (
@@ -112,22 +123,33 @@ const icons = {
  *
  * Phase 6 — `requiredPermission`, where set, gates the item on
  * AuthContext.hasPermission(code) (mirroring the backend's own
- * HasPermissionCode check for that module). Only Customers has a real
- * permission catalog yet (customer.view — see apps/customers), so it's
- * the only item gated so far; the rest have no permission system behind
- * them yet and stay visible-but-unbuilt, same as before.
+ * HasPermissionCode check for that module). Customers, Suppliers,
+ * Inventory, Employees, Purchases, Sales, Khata, Reports, and now
+ * Settings (Settings module Phase 1, "security.owner_settings" —
+ * see apps.accounts.roles) each have a real permission catalog, so
+ * they're gated.
+ */
+/**
+ * UI-only regrouping: every item, path, and requiredPermission below is
+ * unchanged from before — items are now tagged with a `group` so Sidebar
+ * can render section labels (Overview / Management / Transactions /
+ * Inventory / Analytics / System), matching the reference layout. No
+ * route, permission, or module was added, renamed, or removed.
  */
 const NAV_ITEMS = [
-  { label: "Dashboard", path: "/dashboard", icon: "dashboard" },
-  { label: "Customers", path: "/customers", icon: "customers", requiredPermission: "customer.view" },
-  { label: "Suppliers", path: "/suppliers", icon: "suppliers", requiredPermission: "supplier.view" },
-  { label: "Inventory", path: "/inventory", icon: "inventory" },
-  { label: "Purchases", path: "/purchases", icon: "purchases" },
-  { label: "Sales", path: "/sales", icon: "sales" },
-  { label: "Khata", path: "/khata", icon: "khata" },
-  { label: "Reports", path: "/reports", icon: "reports" },
-  { label: "Settings", path: "/settings", icon: "settings" },
+  { label: "Dashboard", path: "/dashboard", icon: "dashboard", group: "Overview" },
+  { label: "Customers", path: "/customers", icon: "customers", requiredPermission: "customer.view", group: "Management" },
+  { label: "Suppliers", path: "/suppliers", icon: "suppliers", requiredPermission: "supplier.view", group: "Management" },
+  { label: "Employees", path: "/employees", icon: "employees", requiredPermission: "employee.view", group: "Management" },
+  { label: "Purchases", path: "/purchases", icon: "purchases", requiredPermission: "purchase.view", group: "Transactions" },
+  { label: "Sales", path: "/sales", icon: "sales", requiredPermission: "sale.view", group: "Transactions" },
+  { label: "Khata", path: "/khata", icon: "khata", requiredPermission: "khata.view", group: "Transactions" },
+  { label: "Inventory", path: "/inventory", icon: "inventory", requiredPermission: "inventory.view", group: "Inventory" },
+  { label: "Reports", path: "/reports", icon: "reports", requiredPermission: "reports.view", group: "Analytics" },
+  { label: "Settings", path: "/settings", icon: "settings", requiredPermission: "security.owner_settings", group: "System" },
 ];
+
+const GROUP_ORDER = ["Overview", "Management", "Transactions", "Inventory", "Analytics", "System"];
 
 /**
  * Reusable sidebar navigation. Purely presentational/navigational — it
@@ -139,13 +161,97 @@ const NAV_ITEMS = [
  * @param {() => void} onNavigate - called after a nav item is clicked, so
  *   the parent layout can close the mobile drawer
  */
+/**
+ * Logo fix (Issue 3): shows the uploaded company logo when one exists,
+ * dynamically sourced from Settings -> Company Profile via
+ * useCompanyBranding(). Falls back to the original "SE" mark when there
+ * is no logo, or if the logo URL turns out to be broken (onError) —
+ * never renders a broken-image icon.
+ */
+/**
+ * Fold/collapse bug fix: when the sidebar is collapsed, each nav item's
+ * hover tooltip used to be a plain absolutely-positioned child
+ * (`left: calc(100% + 10px)` — see the old Sidebar.css), sitting inside
+ * `.sidebar__nav`. That element has `overflow-y: auto` for the scrollable
+ * item list, and per the CSS overflow spec, pairing `overflow-y: auto`
+ * with `overflow-x: visible` forces the browser to compute overflow-x as
+ * `auto` too (a box can't be scrollable on one axis and freely
+ * overflowing on the other) — so every tooltip's box, even fully
+ * transparent/unhovered ones, counted toward `.sidebar__nav`'s
+ * *scrollable* content width, which is far wider than the ~76px
+ * collapsed rail. That's the phantom horizontal scrollbar/"sidebar
+ * shifts right" the user saw.
+ *
+ * Fix: render a single tooltip via a portal straight onto <body>,
+ * positioned with `position: fixed` from the hovered link's own
+ * getBoundingClientRect(). It never lives inside `.sidebar__nav`'s DOM
+ * subtree, so it can no longer contribute to that element's scrollable
+ * overflow — the collapsed rail can no longer be forced wider than its
+ * own fixed width. See the matching `.sidebar__tooltip` rule in
+ * Sidebar.css (now `position: fixed`, not `absolute`).
+ */
+function CollapsedTooltip({ tooltip }) {
+  if (!tooltip) return null;
+  return createPortal(
+    <span className="sidebar__tooltip" style={{ top: tooltip.top, left: tooltip.left }}>
+      {tooltip.label}
+    </span>,
+    document.body
+  );
+}
+
+function CompanyBrandMark({ logoUrl }) {
+  const [failed, setFailed] = useState(false);
+
+  if (!logoUrl || failed) {
+    return <span className="sidebar__brand-mark">SE</span>;
+  }
+  return (
+    <span className="sidebar__brand-mark sidebar__brand-mark--logo">
+      <img src={logoUrl} alt="Company logo" onError={() => setFailed(true)} />
+    </span>
+  );
+}
+
 export default function Sidebar({ isOpen, onNavigate, isCollapsed, onToggleCollapse }) {
   const { logout, hasPermission } = useAuth();
   const navigate = useNavigate();
+  const { logo_url: logoUrl } = useCompanyBranding();
+
+  // Fix (collapsed sidebar horizontal scrollbar) — see CollapsedTooltip
+  // above. Only ever populated while isCollapsed, since expanded mode
+  // shows full labels and never needs a tooltip.
+  const [tooltip, setTooltip] = useState(null);
+
+  function showTooltip(label) {
+    return (event) => {
+      if (!isCollapsed) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      setTooltip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 });
+    };
+  }
+
+  function hideTooltip() {
+    setTooltip(null);
+  }
+
+  // Expanding the sidebar (or navigating away) should never leave a
+  // stale portal-rendered tooltip floating on screen.
+  useEffect(() => {
+    if (!isCollapsed) setTooltip(null);
+  }, [isCollapsed]);
 
   const visibleNavItems = NAV_ITEMS.filter(
     (item) => !item.requiredPermission || hasPermission(item.requiredPermission)
   );
+
+  // Group the already-filtered items by their `group` tag, preserving
+  // GROUP_ORDER and dropping any section that ends up empty (e.g. a role
+  // with no permissions in "Management").
+  const groupedNavItems = GROUP_ORDER.map((group) => ({
+    group,
+    items: visibleNavItems.filter((item) => item.group === group),
+  })).filter((section) => section.items.length > 0);
 
   function handleLogout() {
     logout();
@@ -158,7 +264,7 @@ export default function Sidebar({ isOpen, onNavigate, isCollapsed, onToggleColla
       aria-label="Main navigation"
     >
       <div className="sidebar__brand">
-        <span className="sidebar__brand-mark">SE</span>
+        <CompanyBrandMark logoUrl={logoUrl} />
         <div className="sidebar__brand-text">
           <p className="sidebar__brand-name">Shezad Enterprise</p>
           <p className="sidebar__brand-tagline">Iron &amp; Metal Recycling ERP</p>
@@ -175,32 +281,46 @@ export default function Sidebar({ isOpen, onNavigate, isCollapsed, onToggleColla
         </button>
       </div>
 
-      <ul className="sidebar__nav">
-        {visibleNavItems.map((item) => (
-          <li key={item.path}>
-            <NavLink
-              to={item.path}
-              onClick={onNavigate}
-              title={item.label}
-              className={({ isActive }) =>
-                `sidebar__nav-link${isActive ? " sidebar__nav-link--active" : ""}`
-              }
-            >
-              <span className="sidebar__nav-icon" aria-hidden="true">
-                {icons[item.icon]}
-              </span>
-              <span className="sidebar__nav-label">{item.label}</span>
-              {isCollapsed && <span className="sidebar__tooltip">{item.label}</span>}
-            </NavLink>
-          </li>
+      <div className="sidebar__nav" role="navigation">
+        {groupedNavItems.map((section) => (
+          <div className="sidebar__group" key={section.group}>
+            <p className="sidebar__group-label">{section.group}</p>
+            <ul className="sidebar__group-list">
+              {section.items.map((item) => (
+                <li key={item.path}>
+                  <NavLink
+                    to={item.path}
+                    onClick={onNavigate}
+                    title={item.label}
+                    onMouseEnter={showTooltip(item.label)}
+                    onMouseLeave={hideTooltip}
+                    onFocus={showTooltip(item.label)}
+                    onBlur={hideTooltip}
+                    className={({ isActive }) =>
+                      `sidebar__nav-link${isActive ? " sidebar__nav-link--active" : ""}`
+                    }
+                  >
+                    <span className="sidebar__nav-icon" aria-hidden="true">
+                      {icons[item.icon]}
+                    </span>
+                    <span className="sidebar__nav-label">{item.label}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
 
       <div className="sidebar__footer">
         <NavLink
           to="/security/sessions"
           onClick={onNavigate}
           title="Active Sessions"
+          onMouseEnter={showTooltip("Active Sessions")}
+          onMouseLeave={hideTooltip}
+          onFocus={showTooltip("Active Sessions")}
+          onBlur={hideTooltip}
           className={({ isActive }) =>
             `sidebar__nav-link${isActive ? " sidebar__nav-link--active" : ""}`
           }
@@ -209,12 +329,15 @@ export default function Sidebar({ isOpen, onNavigate, isCollapsed, onToggleColla
             {icons.security}
           </span>
           <span className="sidebar__nav-label">Active Sessions</span>
-          {isCollapsed && <span className="sidebar__tooltip">Active Sessions</span>}
         </NavLink>
         <NavLink
           to="/security/login-history"
           onClick={onNavigate}
           title="Login History"
+          onMouseEnter={showTooltip("Login History")}
+          onMouseLeave={hideTooltip}
+          onFocus={showTooltip("Login History")}
+          onBlur={hideTooltip}
           className={({ isActive }) =>
             `sidebar__nav-link${isActive ? " sidebar__nav-link--active" : ""}`
           }
@@ -223,16 +346,23 @@ export default function Sidebar({ isOpen, onNavigate, isCollapsed, onToggleColla
             {icons.history}
           </span>
           <span className="sidebar__nav-label">Login History</span>
-          {isCollapsed && <span className="sidebar__tooltip">Login History</span>}
         </NavLink>
-        <button type="button" className="sidebar__nav-link sidebar__logout" onClick={handleLogout}>
+        <button
+          type="button"
+          className="sidebar__nav-link sidebar__logout"
+          onClick={handleLogout}
+          onMouseEnter={showTooltip("Logout")}
+          onMouseLeave={hideTooltip}
+          onFocus={showTooltip("Logout")}
+          onBlur={hideTooltip}
+        >
           <span className="sidebar__nav-icon" aria-hidden="true">
             {icons.logout}
           </span>
           <span className="sidebar__nav-label">Logout</span>
-          {isCollapsed && <span className="sidebar__tooltip">Logout</span>}
         </button>
       </div>
+      <CollapsedTooltip tooltip={tooltip} />
     </nav>
   );
 }

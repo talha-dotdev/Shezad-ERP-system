@@ -1,7 +1,14 @@
-import { recentActivity } from "../data/dashboardMockData.js";
 import "./RecentActivityPanel.css";
 
-export default function RecentActivityPanel() {
+/**
+ * Integration phase: sourced from apps.core's AuditLog (write-side is
+ * already populated by every module's own action — Sales/Purchases/
+ * Khata/Employees/Customers/Suppliers all call the same audit-write
+ * helper as a side effect), read here via GET /v1/core/audit-logs/.
+ * Nothing new is written; this panel is a read-only view over an
+ * existing table.
+ */
+export default function RecentActivityPanel({ recentActivity = [] }) {
   return (
     <section className="recent-activity" aria-label="Recent activity">
       <h2 className="dashboard-section__title">Recent Activity</h2>

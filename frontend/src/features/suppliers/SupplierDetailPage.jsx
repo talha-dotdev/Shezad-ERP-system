@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import StatusBadge from "../../components/common/StatusBadge.jsx";
+import DetailSkeleton from "../../components/common/DetailSkeleton.jsx";
 import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import { formatCurrency, formatDate } from "../../utils/formatCurrency.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { useToast } from "../../context/ToastContext.jsx";
 import {
   archiveSupplier,
   blockSupplier,
@@ -33,10 +35,18 @@ const PAYMENT_METHOD_LABELS = {
   online: "Online Payment",
 };
 
+const TOAST_SUCCESS_MESSAGE = {
+  archive: (name) => `${name} was archived.`,
+  restore: (name) => `${name} was restored.`,
+  block: (name) => `${name} was blocked.`,
+  unblock: (name) => `${name} was unblocked.`,
+};
+
 export default function SupplierDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
+  const { showToast } = useToast();
   const fileInputRef = useRef(null);
 
   const canUpdate = hasPermission("supplier.update");
@@ -78,21 +88,35 @@ export default function SupplierDetailPage() {
   async function handleConfirmAction() {
     if (!pendingAction) return;
     setActionError("");
+
+    // Same backend requirement as SuppliersListPage: blocking a supplier
+    // always needs a non-empty reason (audit trail). Checked here before
+    // calling the API so the error is immediate and accurate instead of
+    // a generic 400 after the fact.
+    if (pendingAction === "block" && !blockReason.trim()) {
+      setActionError("A reason is required to block a supplier.");
+      return;
+    }
+
     try {
       if (pendingAction === "archive") {
         await archiveSupplier(id);
         setPendingAction(null);
+        showToast(TOAST_SUCCESS_MESSAGE.archive(supplier.company_name));
         navigate("/suppliers");
         return;
       }
       if (pendingAction === "restore") await restoreSupplier(id);
-      if (pendingAction === "block") await blockSupplier(id, blockReason);
+      if (pendingAction === "block") await blockSupplier(id, blockReason.trim());
       if (pendingAction === "unblock") await unblockSupplier(id);
       setPendingAction(null);
       setBlockReason("");
+      showToast(TOAST_SUCCESS_MESSAGE[pendingAction](supplier.company_name));
       loadSupplier();
     } catch (err) {
-      setActionError(getApiErrorMessage(err, "That action couldn't be completed."));
+      const message = getApiErrorMessage(err, "That action couldn't be completed.");
+      setActionError(message);
+      showToast(message, { variant: "error" });
     }
   }
 
@@ -107,22 +131,28 @@ export default function SupplierDetailPage() {
       formData.append("document_type", uploadType);
       formData.append("file", file);
       await uploadSupplierDocument(formData);
+      showToast("Document uploaded.");
       loadSupplier();
     } catch (err) {
-      setUploadError(getApiErrorMessage(err, "Couldn't upload this document."));
+      const message = getApiErrorMessage(err, "Couldn't upload this document.");
+      setUploadError(message);
+      showToast(message, { variant: "error" });
     } finally {
       setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function handleVerifyDocument(documentId) {
     setUploadError("");
     try {
       await verifySupplierDocument(documentId);
+      showToast("Document verified.");
       loadSupplier();
     } catch (err) {
-      setUploadError(getApiErrorMessage(err, "Couldn't verify this document."));
+      const message = getApiErrorMessage(err, "Couldn't verify this document.");
+      setUploadError(message);
+      showToast(message, { variant: "error" });
     }
   }
 
@@ -130,16 +160,19 @@ export default function SupplierDetailPage() {
     setUploadError("");
     try {
       await deleteSupplierDocument(documentId);
+      showToast("Document removed.");
       loadSupplier();
     } catch (err) {
-      setUploadError(getApiErrorMessage(err, "Couldn't remove this document."));
+      const message = getApiErrorMessage(err, "Couldn't remove this document.");
+      setUploadError(message);
+      showToast(message, { variant: "error" });
     }
   }
 
   if (isLoading) {
     return (
       <div className="supplier-detail-page">
-        <p className="supplier-detail-page__loading">Loading supplier...</p>
+        <DetailSkeleton />
       </div>
     );
   }
@@ -222,25 +255,28 @@ export default function SupplierDetailPage() {
               <p className="supplier-detail-page__contact">{supplier.contact_person}</p>
             )}
             <div className="supplier-detail-page__badges">
+              {supplier.is_deleted && <StatusBadge variant="neutral">Archived</StatusBadge>}
               <StatusBadge variant="accent">{supplier.business_type_display || supplier.business_type}</StatusBadge>
               {supplier.category_name && <StatusBadge variant="neutral">{supplier.category_name}</StatusBadge>}
-              {statusBadge()}
+              {!supplier.is_deleted && statusBadge()}
             </div>
           </div>
         </div>
 
         <div className="supplier-detail-page__actions">
-          {canUpdate && (
+          {/* Same fix as SuppliersListPage: Edit/Block only apply to an
+              active-or-inactive supplier, not an archived one. */}
+          {canUpdate && !supplier.is_deleted && (
             <Link to={`/suppliers/${id}/edit`} className="btn btn--secondary">
               Edit
             </Link>
           )}
-          {canBlock && supplier.status !== "blocked" && (
+          {canBlock && !supplier.is_deleted && supplier.status !== "blocked" && (
             <button type="button" className="btn btn--warning" onClick={() => setPendingAction("block")}>
               Block
             </button>
           )}
-          {canBlock && supplier.status === "blocked" && (
+          {canBlock && !supplier.is_deleted && supplier.status === "blocked" && (
             <button type="button" className="btn btn--secondary" onClick={() => setPendingAction("unblock")}>
               Unblock
             </button>
@@ -248,7 +284,7 @@ export default function SupplierDetailPage() {
           {canDelete && (
             <button
               type="button"
-              className="btn btn--danger"
+              className={`btn ${supplier.is_deleted ? "btn--secondary" : "btn--danger"}`}
               onClick={() => setPendingAction(supplier.is_deleted ? "restore" : "archive")}
             >
               {supplier.is_deleted ? "Restore" : "Archive"}
@@ -573,10 +609,11 @@ export default function SupplierDetailPage() {
               <p style={{ marginBottom: "0.6rem" }}>{dialog.message}</p>
               <textarea
                 className="form-textarea"
-                placeholder="Reason for blocking (optional but recommended)"
+                placeholder="Reason for blocking (required)"
                 value={blockReason}
                 onChange={(event) => setBlockReason(event.target.value)}
                 rows={3}
+                autoFocus
               />
               {actionError && <p className="supplier-detail-page__dialog-error">{actionError}</p>}
             </>

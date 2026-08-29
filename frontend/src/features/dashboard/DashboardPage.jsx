@@ -6,32 +6,68 @@ import InventorySummary from "./components/InventorySummary.jsx";
 import RecentTransactionsTable from "./components/RecentTransactionsTable.jsx";
 import RecentActivityPanel from "./components/RecentActivityPanel.jsx";
 import AlertsPanel from "./components/AlertsPanel.jsx";
+import { useDashboardData } from "./useDashboardData.js";
 import "./DashboardPage.css";
 
 /**
- * Phase 2: the real Dashboard UI, replacing the Phase 1 placeholder.
+ * Integration phase: the Dashboard now reads real data through
+ * useDashboardData (Sales/Purchases/Khata/Inventory dashboards, the
+ * Sales/Purchase Report registers, and the Audit Log) instead of the
+ * earlier Phase-2 mock module — every section here is a real,
+ * permission-gated window onto the same modules their own dedicated
+ * pages already show, so a number can never disagree between the
+ * Dashboard and, say, the Sales Dashboard or Khata page.
  *
- * Purely presentational composition — every section is its own component
- * under features/dashboard/components, all reading from the single mock
- * data module (features/dashboard/data/dashboardMockData.js). No API
- * calls, no business logic, no routing changes: swapping mock data for
- * live data later is a change to that one data module and, eventually,
- * a data-fetching hook — not a rewrite of this page or its children.
+ * Still purely a composition layer: each section component owns its
+ * own rendering; this page only owns the single data fetch (via the
+ * hook) and the loading/error states around it.
  */
 export default function DashboardPage() {
+  const {
+    isLoading,
+    error,
+    kpis,
+    charts,
+    inventorySummary,
+    recentTransactions,
+    recentActivity,
+    alerts,
+    refresh,
+  } = useDashboardData();
+
   return (
     <div className="dashboard-page">
-      <DashboardHeader />
-      <KpiCardsGrid />
-      <QuickActions />
-      <ChartsSection />
-      <InventorySummary />
-      <RecentTransactionsTable />
+      <DashboardHeader onRefresh={refresh} isRefreshing={isLoading} />
 
-      <div className="dashboard-page__bottom-grid">
-        <RecentActivityPanel />
-        <AlertsPanel />
-      </div>
+      {error && (
+        <div className="dashboard-page__error" role="alert">
+          <p>{error}</p>
+          <button type="button" onClick={refresh}>Retry</button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="dashboard-page__loading">
+          <div className="kpi-cards-grid">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div className="dashboard-page__skeleton-tile" key={i} />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <KpiCardsGrid kpis={kpis} />
+          <QuickActions />
+          <ChartsSection charts={charts} />
+          <InventorySummary inventorySummary={inventorySummary} />
+          <RecentTransactionsTable recentTransactions={recentTransactions} />
+
+          <div className="dashboard-page__bottom-grid">
+            <RecentActivityPanel recentActivity={recentActivity} />
+            <AlertsPanel alerts={alerts} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

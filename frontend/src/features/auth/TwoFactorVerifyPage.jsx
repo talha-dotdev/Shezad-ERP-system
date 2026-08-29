@@ -3,6 +3,7 @@ import { useLocation, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import "./LoginPage.css";
+import AuthBrandPanel from "./AuthBrandPanel.jsx";
 
 const METHOD_LABELS = {
   email: "the code we emailed you",
@@ -78,6 +79,9 @@ export default function TwoFactorVerifyPage() {
 
   return (
     <div className="login-screen">
+      <div className="login-shell">
+        <AuthBrandPanel />
+
       <div className="login-card">
         <div className="login-card__gauge" aria-hidden="true" />
         <div className="login-card__body">
@@ -171,6 +175,7 @@ export default function TwoFactorVerifyPage() {
             </button>
           </form>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -42,6 +42,15 @@ def custom_exception_handler(exc, context):
             # Single-message exceptions: AuthenticationFailed, NotFound,
             # PermissionDenied, Throttled, etc.
             message = str(response.data["detail"])
+            # A few exceptions (e.g. accounts.permissions.
+            # OwnerVerificationRequired) attach machine-readable context
+            # the frontend needs beyond the human-readable message —
+            # surfaced here under the same `details` key normally used
+            # for field-validation errors, since it's the same "extra
+            # structured info" slot in the response envelope.
+            extra_details = getattr(exc, "extra_details", None)
+            if extra_details is not None:
+                details = extra_details
         else:
             # Field-level validation errors from a Serializer.
             message = "One or more fields failed validation."

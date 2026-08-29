@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { confirmPasswordReset } from "../../api/authService.js";
 import { getApiErrorMessage, getApiFieldErrors } from "../../utils/apiError.js";
 import "./LoginPage.css";
+import AuthBrandPanel from "./AuthBrandPanel.jsx";
 
 const STRENGTH_LABELS = ["Very weak", "Weak", "Fair", "Good", "Strong"];
 
@@ -74,6 +75,9 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="login-screen">
+      <div className="login-shell">
+        <AuthBrandPanel />
+
       <div className="login-card">
         <div className="login-card__gauge" aria-hidden="true" />
 
@@ -192,6 +196,7 @@ export default function ResetPasswordPage() {
             </form>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

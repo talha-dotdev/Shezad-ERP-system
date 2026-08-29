@@ -1,0 +1,331 @@
+.settings-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.settings-page--loading {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.settings-page__header {
+  margin-bottom: 18px;
+}
+
+.settings-page__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+}
+
+.settings-page__subtitle {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.settings-page__error {
+  background: var(--error-soft);
+  color: var(--error);
+  border-radius: var(--radius-sm);
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0 0 16px;
+}
+
+/* Tabs — same pattern as SalesTabs.css/InventoryTabs.css, but button-based
+   since Settings is one page/route with in-page sections, not sub-routes. */
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--surface-border);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.settings-tabs__link {
+  appearance: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: inline-block;
+  padding: 9px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.settings-tabs__link:hover {
+  color: var(--text-primary);
+}
+
+.settings-tabs__link--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.settings-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.settings-card__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+}
+
+.settings-card__description {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.settings-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px 16px;
+}
+
+.settings-form__grid-full {
+  grid-column: 1 / -1;
+}
+
+.settings-form__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--surface-border);
+}
+
+.settings-form__unsaved {
+  font-size: 12.5px;
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  font-weight: 500;
+  align-self: end;
+}
+
+.settings-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.settings-logo-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.settings-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.settings-logo-preview__placeholder {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.settings-logo-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.settings-logo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+@media (max-width: 640px) {
+  .settings-page {
+    padding: 16px;
+  }
+
+  .settings-form__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-checkbox {
+    align-self: start;
+  }
+}
+
+/* ================= Appearance tab =================
+   Local-preference controls (see AppearanceSection in SettingsPage.jsx)
+   — no save button, each choice applies immediately via ThemeContext. */
+
+.appearance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.appearance-section__group-label {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.appearance-section__mode-row {
+  display: inline-flex;
+  gap: 3px;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+
+.appearance-section__mode-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.appearance-section__mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.appearance-section__mode-btn--active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-xs);
+}
+
+.appearance-section__swatch-row {
+  display: flex;
+  gap: 12px;
+}
+
+.appearance-section__swatch {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--surface-border);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s var(--ease), transform 0.1s var(--ease);
+}
+
+.appearance-section__swatch:hover {
+  transform: translateY(-1px);
+}
+
+.appearance-section__swatch-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--swatch-color);
+}
+
+.appearance-section__swatch--active {
+  border-color: var(--swatch-color);
+}
+
+.appearance-section__swatch--active::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--swatch-color);
+  opacity: 0.5;
+}
+
+.appearance-section__density-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  max-width: 480px;
+}
+
+.appearance-section__density-btn {
+  text-align: left;
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.appearance-section__density-btn:hover {
+  border-color: var(--accent);
+}
+
+.appearance-section__density-btn--active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.appearance-section__density-btn-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.appearance-section__density-btn-detail {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}

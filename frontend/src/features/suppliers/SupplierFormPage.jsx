@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   createSupplier,
+  createSupplierCategory,
   getSupplier,
   listSupplierCategories,
   updateSupplier,
 } from "../../api/suppliersService.js";
 import { getApiErrorMessage, getApiFieldErrors } from "../../utils/apiError.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { useToast } from "../../context/ToastContext.jsx";
+import useDraftAutosave from "../../hooks/useDraftAutosave.js";
+import DraftsPanel from "../../components/drafts/DraftsPanel.jsx";
 import "./SupplierFormPage.css";
 
 const EMPTY_FORM = {
@@ -84,6 +88,7 @@ export default function SupplierFormPage() {
   const isEditMode = Boolean(id);
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
+  const { showToast } = useToast();
   const canEditFinancials = hasPermission("supplier.modify_financials");
 
   const [form, setForm] = useState(EMPTY_FORM);
@@ -94,11 +99,55 @@ export default function SupplierFormPage() {
   const [isLoading, setIsLoading] = useState(isEditMode);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    listSupplierCategories({ page_size: 100, is_active: true })
+  // Quick "add category" — the Supplier Category dropdown had no way to
+  // populate itself: apps/suppliers/serializers.py + views.py already
+  // expose full CRUD for SupplierCategory, but no screen in the frontend
+  // ever called createSupplierCategory. That's the actual reason new
+  // categories never "appeared" — there was nowhere to create one, so
+  // the dropdown/filter stayed empty. This adds the smallest possible
+  // creation UI (inline, next to the existing dropdown) rather than a
+  // new categories management screen.
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryCode, setNewCategoryCode] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+
+  const refreshCategories = useCallback(() => {
+    return listSupplierCategories({ page_size: 100, is_active: true })
       .then((result) => setCategories(result.results || []))
       .catch(() => setCategories([]));
   }, []);
+
+  useEffect(() => {
+    refreshCategories();
+  }, [refreshCategories]);
+
+  async function handleCreateCategory(event) {
+    event.preventDefault();
+    if (!newCategoryName.trim() || !newCategoryCode.trim()) {
+      setCategoryError("Name and code are required.");
+      return;
+    }
+    setCategoryError("");
+    setIsSavingCategory(true);
+    try {
+      const created = await createSupplierCategory({
+        name: newCategoryName.trim(),
+        code: newCategoryCode.trim(),
+      });
+      await refreshCategories();
+      updateField("category", created.id);
+      setNewCategoryName("");
+      setNewCategoryCode("");
+      setIsAddingCategory(false);
+      showToast("Supplier category created.");
+    } catch (err) {
+      setCategoryError(getApiErrorMessage(err, "Couldn't create this category."));
+    } finally {
+      setIsSavingCategory(false);
+    }
+  }
 
   const loadSupplier = useCallback(async () => {
     setIsLoading(true);
@@ -106,7 +155,7 @@ export default function SupplierFormPage() {
     try {
       const supplier = await getSupplier(id);
       setSupplierCode(supplier.supplier_code || "");
-      setForm({
+      const loadedForm = {
         company_name: supplier.company_name || "",
         contact_person: supplier.contact_person || "",
         business_type: supplier.business_type || "individual",
@@ -145,7 +194,11 @@ export default function SupplierFormPage() {
         tax_rate: String(supplier.tax_rate ?? "0"),
         internal_notes: supplier.internal_notes || "",
         remarks: supplier.remarks || "",
-      });
+      };
+      setForm(loadedForm);
+      // Pre-handover fix (Problem 4) — see CustomerFormPage.jsx for the
+      // identical pattern/reasoning.
+      baselineFormRef.current = loadedForm;
     } catch (err) {
       setFormError(getApiErrorMessage(err, "Couldn't load this supplier."));
     } finally {
@@ -156,6 +209,30 @@ export default function SupplierFormPage() {
   useEffect(() => {
     if (isEditMode) loadSupplier();
   }, [isEditMode, loadSupplier]);
+
+  // Pre-handover fix (Problem 4) — draft autosave for both Add/Edit
+  // Supplier (doc explicitly lists "SUPPLIERS: Add/Edit Supplier"). See
+  // CustomerFormPage.jsx for the identical pattern this mirrors.
+  const baselineFormRef = useRef(EMPTY_FORM);
+  const draftFormType = isEditMode ? "edit_supplier" : "new_supplier";
+  const isDraftDirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(baselineFormRef.current),
+    [form]
+  );
+  const draft = useDraftAutosave({
+    module: "suppliers",
+    formType: draftFormType,
+    recordId: isEditMode ? id : "",
+    title: form.company_name || form.contact_person || "New supplier",
+    data: { form },
+    isDirty: isDraftDirty,
+    enabled: !isLoading,
+  });
+
+  function handleContinueDraft(pickedDraft) {
+    if (pickedDraft.data?.form) setForm(pickedDraft.data.form);
+    draft.resumeFrom(pickedDraft);
+  }
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -209,9 +286,13 @@ export default function SupplierFormPage() {
 
     try {
       const saved = isEditMode ? await updateSupplier(id, payload) : await createSupplier(payload);
+      showToast(isEditMode ? "Supplier updated." : "Supplier created.");
+      await draft.discard();
       navigate(`/suppliers/${saved.id}`);
     } catch (err) {
-      setFormError(getApiErrorMessage(err, "Couldn't save this supplier."));
+      const message = getApiErrorMessage(err, "Couldn't save this supplier.");
+      setFormError(message);
+      showToast(message, { variant: "error" });
       const apiFieldErrors = getApiFieldErrors(err);
       if (apiFieldErrors) {
         const flattened = {};
@@ -246,6 +327,13 @@ export default function SupplierFormPage() {
           <span className="supplier-form-page__code-badge">{supplierCode}</span>
         )}
       </div>
+
+      <DraftsPanel
+        module="suppliers"
+        formType={draftFormType}
+        recordId={isEditMode ? id : ""}
+        onContinue={handleContinueDraft}
+      />
 
       <form className="supplier-form-page__card" onSubmit={handleSubmit} noValidate>
         {formError && <p className="supplier-form-page__form-error">{formError}</p>}
@@ -287,6 +375,17 @@ export default function SupplierFormPage() {
           <div className="form-field">
             <label className="form-field__label" htmlFor="category">
               Supplier Category
+              <button
+                type="button"
+                className="supplier-form-page__add-category-toggle"
+                onClick={() => {
+                  setIsAddingCategory((current) => !current);
+                  setCategoryError("");
+                }}
+                disabled={isSaving}
+              >
+                {isAddingCategory ? "Cancel" : "+ Add new"}
+              </button>
             </label>
             <select
               id="category"
@@ -302,6 +401,33 @@ export default function SupplierFormPage() {
                 </option>
               ))}
             </select>
+            {isAddingCategory && (
+              <div className="supplier-form-page__add-category">
+                <input
+                  className="form-input"
+                  placeholder="Category name (e.g. Factory Direct)"
+                  value={newCategoryName}
+                  onChange={(event) => setNewCategoryName(event.target.value)}
+                  disabled={isSavingCategory}
+                />
+                <input
+                  className="form-input"
+                  placeholder="Short code (e.g. FACTORY)"
+                  value={newCategoryCode}
+                  onChange={(event) => setNewCategoryCode(event.target.value)}
+                  disabled={isSavingCategory}
+                />
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={handleCreateCategory}
+                  disabled={isSavingCategory}
+                >
+                  {isSavingCategory ? "Saving..." : "Save category"}
+                </button>
+                {categoryError && <span className="form-field__error">{categoryError}</span>}
+              </div>
+            )}
           </div>
 
           <div className="form-field">
@@ -869,7 +995,7 @@ export default function SupplierFormPage() {
           >
             Cancel
           </button>
-          <button type="submit" className="btn btn--primary" disabled={isSaving}>
+          <button type="submit" className="btn btn--primary btn--form-submit" disabled={isSaving}>
             {isSaving ? "Saving..." : isEditMode ? "Save Changes" : "Add Supplier"}
           </button>
         </div>

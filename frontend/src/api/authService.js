@@ -9,7 +9,9 @@ import {
 } from "./tokenStorage.js";
 
 /**
- * Calls POST /accounts/login/ (Phase 1 / Batch 1) with {phone, password}.
+ * Calls POST /accounts/login/ (Phase 1 / Batch 1) with {identifier, password}.
+ * `identifier` may be the account's phone number OR its email address —
+ * the backend resolves either to the matching account (see LoginView).
  * Phase 4 adds a possible second outcome: if the account has 2FA
  * enabled and this browser isn't a recognized trusted device (see
  * getDeviceToken below), the backend responds with
@@ -31,9 +33,9 @@ import {
  * (see apps/core/exceptions.py) for every failure case: wrong credentials,
  * inactive account, validation errors, or rate-limited (429) attempts.
  */
-export async function login(phone, password, rememberMe = false) {
+export async function login(identifier, password, rememberMe = false) {
   const response = await axiosClient.post("/v1/auth/login/", {
-    phone,
+    identifier,
     password,
     device_token: getDeviceToken(),
   });
@@ -94,23 +96,68 @@ export async function logout() {
 }
 
 /**
- * Phase 3 — Forgot Password (request step). Always resolves with the
- * backend's generic confirmation message; never throws for "no such
- * account" since the backend deliberately never reveals that (see
- * ForgotPasswordSerializer docstring) — only real network/validation
- * failures reject.
+ * Phase 3 (rebuilt — OTP, not a link) — Forgot Password (request/resend
+ * step). Always resolves with the backend's generic confirmation
+ * message; never throws for "no such account" since the backend
+ * deliberately never reveals that (see ForgotPasswordSerializer
+ * docstring) — only real network/validation failures reject.
  */
 export async function requestPasswordReset(identifier) {
   const response = await axiosClient.post("/v1/auth/password/reset/", { identifier });
   return response.data;
 }
 
-/** Phase 3 — Forgot Password (confirm step): raw token from the emailed
- * link + the chosen new password. */
-export async function confirmPasswordReset(token, newPassword) {
+/** Phase 3 (rebuilt) — Forgot Password (verify step): the same
+ * identifier used to request the code, plus the 6-digit code the person
+ * received by email. Resolves with `{reset_token}` on success — pass
+ * that straight to confirmPasswordReset(). */
+export async function verifyPasswordResetOtp(identifier, code) {
+  const response = await axiosClient.post("/v1/auth/password/reset/verify/", {
+    identifier,
+    code,
+  });
+  return response.data;
+}
+
+/** Phase 3 (rebuilt) — Forgot Password (confirm step): the signed
+ * `reset_token` returned by verifyPasswordResetOtp() + the chosen new
+ * password. */
+export async function confirmPasswordReset(resetToken, newPassword) {
   const response = await axiosClient.post("/v1/auth/password/reset/confirm/", {
-    token,
+    reset_token: resetToken,
     new_password: newPassword,
+  });
+  return response.data;
+}
+
+/**
+ * Phase 9 — Owner-Verified Sensitive Actions (request step). `action` is
+ * one of the codes registered in apps.accounts.sensitive_actions
+ * (server-side); `targetId` is the id of the specific record the action
+ * applies to, if any. Resolves with `{detail, owner_email_hint}` — the
+ * code itself is emailed only to the organization's Owner, never
+ * returned here.
+ */
+export async function requestOwnerActionOtp(action, targetId = "") {
+  const response = await axiosClient.post("/v1/auth/owner-otp/request/", {
+    action,
+    target_id: targetId,
+  });
+  return response.data;
+}
+
+/**
+ * Phase 9 — Owner-Verified Sensitive Actions (verify step). On success,
+ * resolves with `{owner_verification_token, expires_in_seconds}` — pass
+ * that token back as the `X-Owner-Verification-Token` header (see
+ * axiosClient usage in the calling code) on the one request that
+ * actually performs the sensitive action.
+ */
+export async function verifyOwnerActionOtp(action, targetId, code) {
+  const response = await axiosClient.post("/v1/auth/owner-otp/verify/", {
+    action,
+    target_id: targetId,
+    code,
   });
   return response.data;
 }

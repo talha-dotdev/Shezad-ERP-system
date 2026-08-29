@@ -1,0 +1,140 @@
+.inventory-donut {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  min-width: 0;
+  box-shadow: var(--shadow-xs);
+  transition: box-shadow 0.16s var(--ease), background-color 0.25s var(--ease);
+  display: flex;
+  flex-direction: column;
+}
+
+.inventory-donut:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+.inventory-donut__header {
+  margin-bottom: 14px;
+}
+
+.inventory-donut__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+}
+
+.inventory-donut__subtitle {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.inventory-donut__body {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+}
+
+.inventory-donut__svg {
+  width: 148px;
+  height: 148px;
+  flex-shrink: 0;
+}
+
+.inventory-donut__svg circle {
+  transition: stroke-dasharray 0.4s var(--ease);
+}
+
+.inventory-donut__center-value {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 20px;
+  fill: var(--text-primary);
+}
+
+.inventory-donut__center-label {
+  font-size: 10.5px;
+  fill: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.inventory-donut__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.inventory-donut__legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.inventory-donut__legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.inventory-donut__legend-label {
+  color: var(--text-secondary);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.inventory-donut__legend-pct {
+  color: var(--text-primary);
+  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 12px;
+}
+
+.inventory-donut__empty {
+  height: 148px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  flex: 1;
+}
+
+.inventory-donut__empty svg {
+  width: 26px;
+  height: 26px;
+  opacity: 0.6;
+}
+
+.inventory-donut__empty p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+@media (max-width: 420px) {
+  .inventory-donut__body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inventory-donut__svg {
+    align-self: center;
+  }
+}

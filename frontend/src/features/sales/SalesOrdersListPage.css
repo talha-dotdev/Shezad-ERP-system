@@ -1,0 +1,407 @@
+.sales-orders-page {
+  max-width: 1440px;
+}
+
+.sales-orders-page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.sales-orders-page__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--text-primary);
+}
+
+.sales-orders-page__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sales-orders-page__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.sales-orders-page__toolbar .search-box {
+  max-width: 340px;
+  flex: 1 1 240px;
+}
+
+.sales-orders-page__status-tabs {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--surface-alt);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+
+.sales-orders-page__status-tab {
+  border: none;
+  background: transparent;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sales-orders-page__status-tab:hover {
+  color: var(--text-primary);
+}
+
+.sales-orders-page__status-tab--active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-xs);
+}
+
+.sales-orders-page__ {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sales-orders-page__ input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.sales-orders-page__table-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow-xs);
+}
+
+.sales-orders-page__error {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--error-soft);
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sales-orders-page__dialog-error {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--error);
+  font-weight: 600;
+}
+
+.sales-orders-page__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sales-orders-page__skeleton-row {
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--surface-alt) 25%,
+    var(--surface-border) 37%,
+    var(--surface-alt) 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+/* ================= Empty state =================
+   Previously this module only rendered correctly because
+   DashboardPage.css (loaded elsewhere in the app) happened to define
+   .empty-state globally — SalesOrdersListPage.jsx used the class with no
+   local definition of its own. Defined properly here so this page's
+   styling doesn't silently depend on another page having been loaded
+   first. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 40px 16px;
+  color: var(--text-secondary);
+}
+
+.empty-state svg {
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  box-sizing: content-box;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.empty-state__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.empty-state__detail {
+  margin: 0;
+  font-size: 12.5px;
+  max-width: 280px;
+  line-height: 1.5;
+}
+
+.sales-orders-page__table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+}
+
+.sales-orders-page__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sales-orders-page__table thead th {
+  text-align: left;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.sales-orders-page__sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.sales-orders-page__sort-btn:hover {
+  color: var(--accent);
+}
+
+.sales-orders-page__sort-icon {
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.sales-orders-page__table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.sales-orders-page__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sales-orders-page__table tbody tr:nth-child(even) td {
+  background: var(--surface-alt);
+}
+
+.sales-orders-page__table tbody tr:hover td {
+  background: var(--primary-soft);
+}
+
+.sales-orders-page__name-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sales-orders-page__name-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.sales-orders-page__col-actions {
+  text-align: right;
+}
+
+.sales-orders-page__row-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ================= Responsive: tablet =================
+   Table stays a table but tightens up and drops to horizontal scroll
+   only if truly needed — most 768–1024px viewports still fit it. */
+@media (max-width: 1024px) {
+  .sales-orders-page__table {
+    font-size: 12.5px;
+  }
+
+  .sales-orders-page__table tbody td,
+  .sales-orders-page__table thead th {
+    padding: 10px 10px;
+  }
+}
+
+/* ================= Responsive: mobile card transform =================
+   Below 640px a data-heavy table becomes unreadable and forces
+   horizontal scrolling / tiny tap targets — the exact anti-patterns
+   called out in the module brief. Instead of scrolling, each row
+   becomes a self-contained card: the CSS-only "data-label" technique
+   below hides the header row and re-lays every <td> as a labeled block,
+   using the data-label attribute SalesOrdersListPage.jsx already sets on
+   every cell. No JS branching or separate mobile component needed. */
+@media (max-width: 640px) {
+  .sales-orders-page__toolbar .search-box {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
+
+  .sales-orders-page__table-card {
+    padding: 14px;
+  }
+
+  .sales-orders-page__table-wrap {
+    overflow-x: visible;
+    border: none;
+  }
+
+  .sales-orders-page__table {
+    display: block;
+  }
+
+  .sales-orders-page__table thead {
+    display: none;
+  }
+
+  .sales-orders-page__table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sales-orders-page__table tbody tr {
+    display: block;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    padding: 4px 0;
+  }
+
+  .sales-orders-page__table tbody tr:nth-child(even) td {
+    background: transparent;
+  }
+
+  .sales-orders-page__table tbody tr:hover td {
+    background: transparent;
+  }
+
+  .sales-orders-page__table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 14px;
+    border-bottom: 1px dashed var(--surface-border);
+    white-space: normal;
+    text-align: right;
+  }
+
+  .sales-orders-page__table tbody tr td:last-child {
+    border-bottom: none;
+  }
+
+  .sales-orders-page__table tbody td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  /* Sale number acts as the card's title — give it its own row style */
+  .sales-orders-page__table tbody td[data-label="Sale #"] {
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--surface-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .sales-orders-page__table tbody td[data-label="Sale #"]::before {
+    display: none;
+  }
+
+  .sales-orders-page__table tbody td[data-label="Sale #"] .sales-orders-page__name-link {
+    font-size: 14.5px;
+  }
+
+  .sales-orders-page__col-actions {
+    text-align: left;
+  }
+
+  .sales-orders-page__row-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .sales-orders-page__row-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+  }
+}
+
+.sales-orders-page__table td[data-label="Status"] {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}

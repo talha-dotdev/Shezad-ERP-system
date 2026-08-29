@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import StatusBadge from "../../components/common/StatusBadge.jsx";
+import DetailSkeleton from "../../components/common/DetailSkeleton.jsx";
 import ConfirmDialog from "../../components/common/ConfirmDialog.jsx";
 import { formatCurrency, formatDate } from "../../utils/formatCurrency.js";
 import { getApiErrorMessage } from "../../utils/apiError.js";
 import { archiveCustomer, getCustomer, restoreCustomer } from "../../api/customersService.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import "./CustomerProfilePage.css";
 
 const PAYMENT_TERMS_LABELS = {
@@ -19,6 +21,7 @@ const PAYMENT_TERMS_LABELS = {
 export default function CustomerProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [customer, setCustomer] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,20 +52,24 @@ export default function CustomerProfilePage() {
       if (customer.is_deleted) {
         const updated = await restoreCustomer(id);
         setCustomer(updated);
+        showToast(`${updated.name} restored.`);
       } else {
         await archiveCustomer(id);
         await loadCustomer();
+        showToast(`${customer.name} archived.`);
       }
       setShowConfirm(false);
     } catch (err) {
-      setActionError(getApiErrorMessage(err, "That action couldn't be completed."));
+      const message = getApiErrorMessage(err, "That action couldn't be completed.");
+      setActionError(message);
+      showToast(message, { variant: "error" });
     }
   }
 
   if (isLoading) {
     return (
       <div className="customer-profile-page">
-        <p className="customer-profile-page__loading">Loading customer...</p>
+        <DetailSkeleton />
       </div>
     );
   }

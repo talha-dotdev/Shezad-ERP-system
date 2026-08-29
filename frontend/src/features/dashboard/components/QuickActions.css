@@ -61,7 +61,7 @@
   height: 38px;
   border-radius: var(--radius-sm);
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--accent);
   transition: background 0.16s var(--ease), color 0.16s var(--ease);
 }
 

@@ -1,7 +1,13 @@
-import { alerts } from "../data/dashboardMockData.js";
 import "./AlertsPanel.css";
 
-export default function AlertsPanel() {
+/**
+ * Integration phase: alerts are derived by useDashboardData from real
+ * data — low-stock items (apps.inventory's `stock_status=low_stock`
+ * filter, the same one ItemsListPage's own low-stock view uses) and
+ * outstanding payables (apps.khata's dashboard summary). No invented
+ * alert types.
+ */
+export default function AlertsPanel({ alerts = [] }) {
   return (
     <section className="alerts-panel" aria-label="Alerts">
       <h2 className="dashboard-section__title">Alerts</h2>

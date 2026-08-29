@@ -71,6 +71,14 @@ class User(AbstractBaseUser, UUIDModel, TimeStampedModel, OrganizationScopedMode
     is_superuser = models.BooleanField(default=False)
     last_login_at = models.DateTimeField(null=True, blank=True)
 
+    # My Profile / User Management feature — optional profile picture,
+    # same field pattern as apps.core.models.Organization.logo (an
+    # ImageField served through the same /media/<path> route already
+    # wired up in config/urls.py). A missing avatar is handled entirely
+    # client-side (initials fallback), exactly like the Organization
+    # logo already is, so no server-side default image is needed.
+    avatar = models.ImageField(upload_to="user_avatars/", blank=True, null=True)
+
     objects = UserManager()
 
     USERNAME_FIELD = "phone"
@@ -329,10 +337,12 @@ class TwoFactorOTP(UUIDModel, TimeStampedModel):
     PURPOSE_LOGIN = "login_2fa"
     PURPOSE_ENABLE = "enable_2fa"
     PURPOSE_REAUTH = "reauth"
+    PURPOSE_PASSWORD_RESET = "password_reset"
     PURPOSE_CHOICES = [
         (PURPOSE_LOGIN, "Login verification"),
         (PURPOSE_ENABLE, "Enable 2FA"),
         (PURPOSE_REAUTH, "Re-authentication"),
+        (PURPOSE_PASSWORD_RESET, "Password reset"),
     ]
 
     user = models.ForeignKey(
@@ -627,3 +637,161 @@ class LoginHistory(UUIDModel):
             else f"failed ({self.get_failure_reason_display()})"
         )
         return f"{self.phone_attempted} — {outcome} at {self.login_at:%Y-%m-%d %H:%M}"
+
+
+class OwnerActionOTP(UUIDModel, TimeStampedModel):
+    """
+    Phase 9 — Owner-Verified Sensitive Actions.
+
+    For high-risk ERP operations (delete/disable a user, change an
+    Owner-level role assignment, and other entries in
+    apps.accounts.sensitive_actions.SENSITIVE_ACTIONS) the verification
+    code is sent to the organization's designated Owner
+    (`security_owner` — see `_resolve_security_owner` in views.py), never
+    to the person performing the action (`requested_by`).
+
+    Deliberately a separate table from TwoFactorOTP even though the
+    hash/expire/attempt mechanics are identical (see TwoFactorOTP's own
+    docstring): a TwoFactorOTP always verifies the same account it was
+    issued for, while a code here is requested by one user and entered by
+    a different one, and must additionally be bound to one specific
+    action + target object so it can never be replayed against a
+    different operation (SECURITY doc, "BIND OTP TO THE EXACT ACTION") —
+    changing the target after requesting a code invalidates it for the
+    new target, since `matches()`/the lookups in views.py always filter
+    on the exact (requested_by, action_code, target_id) triple.
+    """
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_otp_requests"
+    )
+    security_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="owner_otp_approvals"
+    )
+    action_code = models.CharField(max_length=100)
+    # Blank (not null) for actions with no single target object (e.g. a
+    # bulk operation) — kept as a plain string rather than a UUID field so
+    # it can match target_id values from any app's model, not just this
+    # one's own tables.
+    #
+    # max_length=500 (not the original 64): target_id isn't always a bare
+    # object id. Composite bindings like
+    # apps.inventory.views._stock_movement_target_id/
+    # _opening_stock_target_id concatenate a UUID (36 chars) with several
+    # field=value pairs — e.g. Adjust Stock's `reason` alone is allowed up
+    # to 255 chars (StockAdjustmentSerializer) — so the resulting string
+    # routinely exceeded 64 characters. On Postgres that overflowed the
+    # VARCHAR(64) column with an unhandled DataError ("value too long for
+    # type character varying(64)") the moment OwnerActionRequestView tried
+    # to create the row, which is why clicking NEXT on Receive/Adjust Stock
+    # surfaced as a raw 500 ("Couldn't send a verification code") instead
+    # of ever reaching the OTP screen. 500 comfortably covers every
+    # current composite target_id (worst case is Adjust Stock's
+    # counted_quantity+reason, well under 400 chars) with headroom for
+    # future ones.
+    target_id = models.CharField(max_length=500, blank=True, default="")
+    code_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = "owner_action_otps"
+        verbose_name = "Owner Action OTP"
+        verbose_name_plural = "Owner Action OTPs"
+        indexes = [
+            models.Index(fields=["requested_by", "action_code", "target_id", "used_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.action_code} OTP for {self.security_owner.phone} (requested by {self.requested_by.phone})"
+
+    @staticmethod
+    def hash_code(raw_code):
+        return hashlib.sha256(raw_code.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, requested_by, security_owner, action_code, target_id, ttl_minutes):
+        """Creates a new code, returning (instance, raw_code) — the raw
+        6-digit code is only ever available here, at issue time, exactly
+        like TwoFactorOTP.issue()."""
+        raw_code = f"{secrets.randbelow(1_000_000):06d}"
+        instance = cls.objects.create(
+            requested_by=requested_by,
+            security_owner=security_owner,
+            action_code=action_code,
+            target_id=str(target_id or ""),
+            code_hash=cls.hash_code(raw_code),
+            expires_at=timezone.now() + timezone.timedelta(minutes=ttl_minutes),
+        )
+        return instance, raw_code
+
+    @property
+    def is_valid(self):
+        return (
+            self.used_at is None
+            and self.expires_at > timezone.now()
+            and self.attempts < 5
+        )
+
+    def mark_used(self):
+        self.used_at = timezone.now()
+        self.save(update_fields=["used_at"])
+
+    def register_failed_attempt(self):
+        self.attempts = models.F("attempts") + 1
+        self.save(update_fields=["attempts"])
+
+
+class OwnerVerificationLog(UUIDModel):
+    """
+    Phase 9 — append-only audit trail of Owner-OTP verification outcomes
+    (SECURITY doc, "AUDIT LOG"). Deliberately never stores the actual OTP
+    — only that a verification for a given (requesting user, owner,
+    action, target) succeeded or failed, and when.
+
+    Kept separate from apps.core.models.AuditLog, which records CRUD on
+    business records with before/after snapshots — this table instead
+    records security *events* (a verification attempt), which don't fit
+    that shape and don't correspond to a single business-table row.
+    """
+
+    RESULT_SUCCESS = "success"
+    RESULT_FAILED = "failed"
+    RESULT_CHOICES = [
+        (RESULT_SUCCESS, "Verified"),
+        (RESULT_FAILED, "Failed"),
+    ]
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="owner_verification_log_entries",
+    )
+    security_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    action_code = models.CharField(max_length=100)
+    # Same widening as OwnerActionOTP.target_id above, for the same
+    # reason — this table logs the exact target_id every verification
+    # attempt was made against, so it needs to be able to hold whatever
+    # OwnerActionOTP.target_id can hold.
+    target_id = models.CharField(max_length=500, blank=True, default="")
+    result = models.CharField(max_length=10, choices=RESULT_CHOICES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "owner_verification_log"
+        verbose_name = "Owner Verification Log Entry"
+        verbose_name_plural = "Owner Verification Log"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["action_code", "created_at"])]
+
+    def __str__(self):
+        who = self.requested_by.phone if self.requested_by else "unknown user"
+        return f"{self.action_code} — {self.result} ({who}, {self.created_at:%Y-%m-%d %H:%M})"

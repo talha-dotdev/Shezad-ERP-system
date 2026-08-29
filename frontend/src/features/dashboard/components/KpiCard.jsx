@@ -19,11 +19,10 @@ const ACCENT_BY_ICON = {
 };
 
 /**
- * Single KPI stat card. Purely presentational — takes a plain data object
- * (see dashboardMockData.js's kpiData shape) so swapping mock data for a
- * real API response later means no change to this component, as long as
- * the response is mapped to the same {label, value, change, trend, icon}
- * shape.
+ * Single KPI stat card. Purely presentational — takes a plain
+ * {label, value, change, trend, icon} object, built by
+ * useDashboardData.js from real Sales/Purchases/Khata/Inventory
+ * dashboard data.
  */
 export default function KpiCard({ label, value, change, trend, icon }) {
   const isUp = trend === "up";

@@ -1,0 +1,369 @@
+.uam__loading,
+.uam__error {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+.uam__error {
+  color: var(--error);
+}
+
+.uam__tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.uam__tab {
+  padding: 10px 16px;
+  border: none;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.uam__tab--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.uam-card {
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.uam-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  flex-wrap: wrap;
+}
+
+.uam-card__header--compact {
+  padding: 16px 18px 10px;
+  align-items: center;
+}
+
+.uam-card__header h2 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  margin: 0 0 4px;
+  color: var(--text-primary);
+}
+
+.uam-card__header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  max-width: 46ch;
+}
+
+.uam-table__wrap {
+  overflow-x: auto;
+  padding: 0 8px 12px;
+}
+
+.uam-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.uam-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.uam-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.uam-table__identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.uam-table__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.uam-table__avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.uam-table__you {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.uam-table__muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.uam-status {
+  display: inline-flex;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.uam-status--active {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.uam-status--inactive {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.uam-chip {
+  display: inline-flex;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  margin: 1px 3px 1px 0;
+}
+
+.uam-chip--system {
+  background: var(--warning-soft);
+  color: var(--warning);
+  margin-left: 8px;
+}
+
+.uam-table__actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.uam-link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.uam-link-btn:hover {
+  color: var(--accent-hover);
+}
+
+.uam-link-btn--danger {
+  color: var(--error);
+}
+
+.uam-link-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* --- Forms (create/edit user modal content) -------------------------- */
+
+.uam-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.uam-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.uam-form__field input,
+.uam-form__field select {
+  font: inherit;
+  font-weight: 400;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.uam-form__field input:focus,
+.uam-form__field select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.uam-form__error {
+  color: var(--error);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.uam-form__hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.uam-form__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.uam-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+/* --- Roles & Permissions layout --------------------------------------- */
+
+.uam-roles {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.uam-roles__sidebar {
+  padding-bottom: 10px;
+}
+
+.uam-roles__new-role {
+  display: flex;
+  gap: 6px;
+  padding: 0 18px 10px;
+}
+
+.uam-roles__new-role input {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--surface-border);
+  font-size: 13px;
+}
+
+.uam-roles__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.uam-roles__item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.uam-roles__item:hover {
+  background: var(--surface-alt);
+}
+
+.uam-roles__item--active {
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.uam-matrix {
+  padding: 4px 24px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.uam-matrix__group {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md, 10px);
+  padding: 12px 14px;
+  background: var(--surface-alt);
+}
+
+.uam-matrix__group-header {
+  margin-bottom: 8px;
+}
+
+.uam-matrix__group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.uam-matrix__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-left: 24px;
+}
+
+.uam-matrix__action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+@media (max-width: 780px) {
+  .uam-roles {
+    grid-template-columns: 1fr;
+  }
+}
