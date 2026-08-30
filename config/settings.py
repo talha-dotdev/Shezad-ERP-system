@@ -96,17 +96,14 @@ ASGI_APPLICATION = "config.asgi.application"
 # ---------------------------------------------------------------------------
 # Database
 # ---------------------------------------------------------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("DB_NAME", default="shezad_erp"),
-        "USER": config("DB_USER", default="postgres"),
-        "PASSWORD": config("DB_PASSWORD", default="postgres"),
-        "HOST": config("DB_HOST", default="localhost"),
-        "PORT": config("DB_PORT", default="5432"),
-    }
-}
+import dj_database_url
 
+DATABASES = {
+    "default": dj_database_url.config(
+        default=config("DATABASE_URL", default=None),
+        conn_max_age=600,
+    )
+}
 # ---------------------------------------------------------------------------
 # Custom user model (defined in apps.accounts — see Database Architecture doc)
 # ---------------------------------------------------------------------------
