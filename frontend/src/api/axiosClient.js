@@ -19,6 +19,13 @@ const STEP_UP_SCOPES_BY_PATH = [
   { prefix: "/v1/sales/", scope: "sales" },
   { prefix: "/v1/core/organizations/", scope: "settings" },
   { prefix: "/v1/core/settings-summary/", scope: "settings" },
+  // Backup & Recovery reuses the "settings" step-up scope — see
+  // apps.core.backup_views.BackupSettingsView/BackupRunView, which set
+  // step_up_scope = "settings" the same way OrganizationViewSet does.
+  { prefix: "/v1/core/backups/settings/", scope: "settings" },
+  { prefix: "/v1/core/backups/run/", scope: "settings" },
+  { prefix: "/v1/core/backups/upload/", scope: "settings" },
+  { prefix: "/v1/core/restores/", scope: "settings" },
 ];
 
 function stepUpScopeForUrl(url = "") {

@@ -324,3 +324,59 @@ OWNER_ACTION_RESEND_COOLDOWN_SECONDS = config(
 # Business defaults (referenced by apps.core and future apps.settings)
 # ---------------------------------------------------------------------------
 DEFAULT_CURRENCY = config("DEFAULT_CURRENCY", default="PKR")
+
+# ---------------------------------------------------------------------------
+# Backup & Recovery (Settings -> Backup & Recovery)
+# ---------------------------------------------------------------------------
+# Storage backend for the actual .dump files: "local" (dev / single-server
+# with durable disk) or "s3" (any S3-compatible object storage -- AWS S3,
+# Supabase Storage's S3-compatible endpoint, Backblaze B2, R2, MinIO, etc).
+# See apps/core/backup/storage.py.
+BACKUP_STORAGE_BACKEND = config("BACKUP_STORAGE_BACKEND", default="local")
+BACKUP_LOCAL_DIR = config("BACKUP_LOCAL_DIR", default=str(BASE_DIR / "backups_storage"))
+
+BACKUP_S3_BUCKET = config("BACKUP_S3_BUCKET", default="")
+BACKUP_S3_REGION = config("BACKUP_S3_REGION", default="")
+BACKUP_S3_ENDPOINT_URL = config("BACKUP_S3_ENDPOINT_URL", default="")
+BACKUP_S3_ACCESS_KEY_ID = config("BACKUP_S3_ACCESS_KEY_ID", default="")
+BACKUP_S3_SECRET_ACCESS_KEY = config("BACKUP_S3_SECRET_ACCESS_KEY", default="")
+# How long a signed download URL for an S3-backed backup stays valid.
+BACKUP_S3_SIGNED_URL_TTL_SECONDS = config("BACKUP_S3_SIGNED_URL_TTL_SECONDS", default=300, cast=int)
+
+# Path to the pg_dump binary. Only needs overriding if it is not on PATH,
+# or if the server's default pg_dump does not match the PostgreSQL/
+# Supabase server version (pg_dump should be the same major version as
+# the server it is dumping from).
+PG_DUMP_PATH = config("PG_DUMP_PATH", default="pg_dump")
+
+# ---------------------------------------------------------------------------
+# Restore & Recovery (Settings -> Backup & Recovery -> Restore)
+# ---------------------------------------------------------------------------
+# Hard kill switch. Restore is completely inert -- the initiate endpoint
+# refuses every request with a clear error -- unless this is explicitly
+# set to True. Off by default on purpose: a freshly-deployed environment
+# should never be able to trigger a restore without someone deliberately
+# opting in first.
+BACKUP_RESTORE_ENABLED = config("BACKUP_RESTORE_ENABLED", default=False, cast=bool)
+
+# Maximum size for an Owner-uploaded .dump file (Restore -> "Upload a
+# backup"). Deliberately separate from DATA_UPLOAD_MAX_MEMORY_SIZE (which
+# governs ordinary form/JSON bodies) since a database backup can
+# legitimately be large.
+MAX_BACKUP_UPLOAD_SIZE_MB = config("MAX_BACKUP_UPLOAD_SIZE_MB", default=500, cast=int)
+
+# Both backup and restore are scoped to this one schema only -- see
+# apps/core/backup/service.py. Verified (Aug 2026) that every model in
+# every app in this project uses a plain, unqualified db_table with no
+# search_path override anywhere in this settings file, so -- provided the
+# connecting Postgres role itself has the default search_path -- 100% of
+# this ERP's own data lives here. Never widen this without re-verifying
+# that against the live Supabase role (SHOW search_path;) first --
+# Supabase's own auth/storage/realtime schemas live in the same database
+# and must never be touched by this feature.
+BACKUP_DATABASE_SCHEMA = config("BACKUP_DATABASE_SCHEMA", default="public")
+
+# Path to the pg_restore binary -- same reasoning as PG_DUMP_PATH above.
+# Should be the same PostgreSQL client tools install as pg_dump (they
+# ship together).
+PG_RESTORE_PATH = config("PG_RESTORE_PATH", default="pg_restore")

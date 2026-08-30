@@ -13,6 +13,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { useTheme, ACCENT_OPTIONS } from "../../context/ThemeContext.jsx";
 import { refreshCompanyBranding } from "../../hooks/useCompanyBranding.js";
 import UserAccessManagement from "./UserAccessManagement.jsx";
+import BackupRecoverySection from "./BackupRecoverySection.jsx";
 import "./SettingsPage.css";
 
 /**
@@ -61,6 +62,7 @@ const TABS = [
   { key: "reports", label: "Reports" },
   { key: "regional", label: "Language & Regional" },
   { key: "appearance", label: "Appearance" },
+  { key: "backup", label: "Backup & Recovery" },
   // SRS Section 13/14 — "User & Access Management" is deliberately last
   // and only shown to people who hold user.manage (checked below, not
   // just hidden here — see the docstring at the top of this file: the
@@ -261,6 +263,8 @@ export default function SettingsPage() {
         {activeTab === "regional" && <RegionalSection />}
 
         {activeTab === "appearance" && <AppearanceSection />}
+
+        {activeTab === "backup" && <BackupRecoverySection />}
 
         {activeTab === "access" && canManageUsers && <UserAccessManagement />}
       </div>

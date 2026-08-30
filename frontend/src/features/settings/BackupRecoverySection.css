@@ -1,0 +1,158 @@
+/* Status panel (Last Backup / Next Backup) --------------------------- */
+
+.backup-status__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 24px;
+  margin-bottom: 4px;
+}
+
+.backup-status__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.backup-status__label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.backup-status__value {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.backup-status__value--muted {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.backup-status__timestamp {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Backup history table ------------------------------------------------ */
+
+.backup-history__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.backup-history__table thead th {
+  text-align: left;
+  padding: 11px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.backup-history__table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--surface-border);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.backup-history__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.backup-history__table tbody tr:nth-child(even) td {
+  background: var(--surface-alt);
+}
+
+.backup-history__size {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.backup-history__actions {
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .backup-status__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .backup-history__table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* Restore panel --------------------------------------------------------- */
+
+.restore-panel__grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 4px;
+}
+
+.restore-panel__upload {
+  display: flex;
+  align-items: center;
+}
+
+.restore-panel__file-input {
+  display: none;
+}
+
+.restore-panel__preview {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--surface-border);
+}
+
+.restore-panel__warning {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.restore-panel__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.restore-panel__history-title {
+  margin: 20px 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+@media (max-width: 720px) {
+  .restore-panel__grid {
+    grid-template-columns: 1fr;
+  }
+}

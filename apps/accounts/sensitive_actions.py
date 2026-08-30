@@ -70,6 +70,14 @@ BELOW_COST_SALE = "sale.confirm_below_cost"
 EDIT_LOCKED_SALE = "sale.edit_locked"
 EDIT_LOCKED_PURCHASE = "purchase.edit_locked"
 
+# Backup & Recovery -- Restore (see apps/core/backup_views.py
+# RestoreRunView). Bound to the id of the BackupRecord being restored
+# FROM (target_id) -- so picking a different backup after requesting a
+# code invalidates it, exactly like ADD_OPENING_STOCK/BELOW_COST_SALE
+# above. Uses the same "security.owner_settings" permission code as the
+# rest of Settings -> Backup & Recovery, not a new one.
+RESTORE_DATABASE = "backup.restore_database"
+
 SENSITIVE_ACTIONS = {
     DELETE_USER: {
         "permission_code": "user.manage",
@@ -114,6 +122,10 @@ SENSITIVE_ACTIONS = {
     EDIT_LOCKED_PURCHASE: {
         "permission_code": "purchase.update",
         "label": "Edit a purchase that's no longer a draft",
+    },
+    RESTORE_DATABASE: {
+        "permission_code": "security.owner_settings",
+        "label": "Restore the database from a backup",
     },
 }
 

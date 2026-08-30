@@ -21,6 +21,9 @@ from apps.core.models import SystemSetting
 SETTING_TYPE_STRING = "string"
 SETTING_TYPE_DECIMAL = "decimal"
 SETTING_TYPE_CHOICE = "choice"
+SETTING_TYPE_BOOLEAN = "boolean"
+SETTING_TYPE_INTEGER = "integer"
+SETTING_TYPE_TIME = "time"
 
 # ---------------------------------------------------------------------------
 # Registry
@@ -143,6 +146,55 @@ SETTINGS_REGISTRY = {
         "category": "documents",
         "type": SETTING_TYPE_STRING,
     },
+
+    # --- Backup & Recovery ----------------------------------------------
+    # Policy only -- the history of actual backup attempts lives in
+    # apps.core.models.BackupRecord, not here. Read/written exclusively
+    # through apps.core.backup_views.BackupSettingsView (which layers its
+    # own validation -- e.g. day_of_week only required when frequency is
+    # "weekly" -- on top of the per-key validation these entries already
+    # give every other setting for free). Also listed in this shared
+    # registry (rather than a private dict) so SettingsSummaryView and any
+    # future consumer can resolve/display them exactly like every other
+    # module's settings, with one source of truth for defaults.
+    "backup.enabled": {
+        "default": False,
+        "label": "Automatic Backups Enabled",
+        "help_text": "Turns the scheduled backup job on or off for this organization.",
+        "category": "backup",
+        "type": SETTING_TYPE_BOOLEAN,
+    },
+    "backup.frequency": {
+        "default": "daily",
+        "label": "Backup Frequency",
+        "help_text": "How often automatic backups run.",
+        "category": "backup",
+        "type": SETTING_TYPE_CHOICE,
+        "choices": ["daily", "weekly"],
+    },
+    "backup.time": {
+        "default": "02:00",
+        "label": "Backup Time",
+        "help_text": "24-hour HH:MM, in the organization's timezone, when the automatic backup runs.",
+        "category": "backup",
+        "type": SETTING_TYPE_TIME,
+    },
+    "backup.day_of_week": {
+        "default": "sunday",
+        "label": "Weekly Backup Day",
+        "help_text": "Which day automatic backups run on, when Frequency is Weekly.",
+        "category": "backup",
+        "type": SETTING_TYPE_CHOICE,
+        "choices": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+    },
+    "backup.retention_days": {
+        "default": 30,
+        "label": "Backup Retention",
+        "help_text": "Backup files older than this are automatically deleted. Never affects live ERP data.",
+        "category": "backup",
+        "type": SETTING_TYPE_INTEGER,
+        "choices": [7, 14, 30, 60, 90],
+    },
 }
 
 
@@ -215,7 +267,19 @@ def set_setting_value(organization, key, value):
 
     meta = SETTINGS_REGISTRY[key]
     value = _coerce(value, meta.get("type"))
+    # Bugfix (found while wiring up Backup & Recovery, applies to every
+    # existing caller too — e.g. SettingsSummaryView.patch() hits the same
+    # path): `organization` is documented/used elsewhere in this module as
+    # either an Organization instance or a raw pk. That's fine for the
+    # `.filter(organization_id=organization)` reads in get_setting_value/
+    # get_settings_bulk above — Django's queryset lookups accept either.
+    # update_or_create()'s *create* path does not: passing a model
+    # instance straight into the "..._id" kwarg skips the FK descriptor
+    # that would normally extract .pk, so Django tries to save the
+    # Organization instance itself into a UUID column and raises
+    # ValidationError. Normalizing to a raw pk here fixes both forms.
+    organization_id = getattr(organization, "pk", organization)
     setting, _created = SystemSetting.objects.update_or_create(
-        organization_id=organization, key=key, defaults={"value": value}
+        organization_id=organization_id, key=key, defaults={"value": value}
     )
     return setting
